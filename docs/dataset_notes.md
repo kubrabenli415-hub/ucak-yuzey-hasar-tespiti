@@ -1,0 +1,52 @@
+# Veri Kümesi Notları
+
+## 1. SDNET2018
+
+- **Kaynak:** Utah State University, Maguire, Dorafshan ve Thomas (2018), DOI: 10.15142/T3TD19
+- **Makale:** Dorafshan, Thomas ve Maguire, Data in Brief 21 (2018) 1664-1668, DOI: 10.1016/j.dib.2018.11.015
+- **Lisans:** Makale CC BY 4.0. Veri kümesi akademik amaçlar için serbestçe erişilebilir. Atıf yapılacak.
+- **İçerik:** 56.092 alt görüntü (256x256), 230 kaynak fotoğraftan üretilmiş. Üç yüzey türü: köprü tabliyesi (D), kaldırım (P), duvar (W).
+- **Etiket:** Yalnızca görüntü düzeyinde (çatlaklı/çatlaksız), piksel maskesi yok. Klasör adlarından çıkarıldı (CD, UD, CP, UP, CW, UW).
+- **Genel sınıf dağılımı:** 8.484 çatlaklı, 47.608 çatlaksız (çatlaklı oranı yaklaşık %15,1).
+
+### Ayrım yöntemi
+
+- Alt görüntüler aynı fotoğraftan geldiği için rastgele ayırma veri sızıntısına yol açar. Bu yüzden kaynak fotoğraf (grup) bazında ayrıldı.
+- Yöntem: StratifiedGroupKFold (5 katın ilki, yaklaşık %80/%20), sınıf oranı korunarak, random_state=42.
+- Sızıntı kontrolü: eğitim ve testte ortak kaynak fotoğraf yok (betikte doğrulandı).
+- Geliştirme (dev) alt kümesi: eğitim kümesinden yüzey ve etiket oranı korunarak %5 örneklendi (parametre ayarı için).
+- Betik: src/make_splits_sdnet.py
+- Listeler: data/splits/sdnet2018_train.csv, sdnet2018_test.csv, sdnet2018_dev.csv
+
+| Küme | Görüntü | Kaynak fotoğraf | Çatlaklı oranı |
+|---|---|---|---|
+| Eğitim | 44.914 | 184 | %15,3 |
+| Test | 11.178 | 46 | %14,6 |
+| Dev (eğitimin alt kümesi) | 2.245 | 184 | %15,2 |
+
+Yüzey türü ve etikete göre dağılım (çatlaksız / çatlaklı):
+
+| Yüzey | Eğitim | Test |
+|---|---|---|
+| Köprü tabliyesi (D) | 8.967 / 1.629 | 2.628 / 396 |
+| Kaldırım (P) | 16.954 / 1.998 | 4.772 / 610 |
+| Duvar (W) | 12.138 / 3.228 | 2.149 / 623 |
+
+## 2. Crack500
+
+- **Kaynak:** Yang vd., "Feature Pyramid and Hierarchical Boosting Network for Pavement Crack Detection", IEEE Transactions on Intelligent Transportation Systems, 2019. Ek atıf: Zhang vd., ICIP 2016.
+- **İndirme:** Yazarların GitHub deposundaki (fyangneil/pavement-crack-detection) Google Drive bağlantısı, "pavement crack datasets" zip'i.
+- **Kullanılan sürüm:** Kırpılmış yamalar (traincrop, valcrop, testcrop).
+- **Ayrım:** Yazarların resmi listeleri kullanıldı: eğitim 1.896, doğrulama 348, test 1.124 (toplam 3.368 görüntü + maske çifti). Doğrulamada eksik dosya yok.
+- **Maske:** Tek kanallı, ikili. Değerler 0 ve 255: arka plan 0, çatlak 255. Kodda mask > 0 ile ikili hâle getirilecek.
+- **Boyut:** Örneklenen görüntülerin çoğu 640x360 (genişlik x yükseklik), az sayıda 360x640 ve 648x484 var. Ön işlemede sabit boyuta getirilecek.
+- Betik: src/verify_crack500.py
+- Listeler: data/splits/crack500_train.txt, crack500_val.txt, crack500_test.txt
+
+## 3. Uçak yüzeyi görüntüleri
+
+(Henüz toplanmadı. Kaynak ve lisans bilgisi docs/aircraft_sources.csv içinde tutulacak.)
+
+## 4. Gözlemler
+
+(Örnek görüntülere baktıktan sonra doldurulacak: gölge, leke, pürüzlü yüzey, çatlağa benzeyen yapılar, yanlış alarm riski taşıyan durumlar.)
