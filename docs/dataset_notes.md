@@ -49,4 +49,23 @@ Yüzey türü ve etikete göre dağılım (çatlaksız / çatlaklı):
 
 ## 4. Gözlemler
 
-(Örnek görüntülere baktıktan sonra doldurulacak: gölge, leke, pürüzlü yüzey, çatlağa benzeyen yapılar, yanlış alarm riski taşıyan durumlar.)
+## 4. Gözlemler
+
+Aşağıdaki gözlemler `docs/ornek_sdnet2018.png` ve `docs/ornek_crack500.png` figürlerindeki rastgele seçilmiş (seed=42) örneklere dayanır, genel bir iddia değildir.
+
+### Crack500
+- Maskeler çatlak izini iyi örtüyor, bindirmede kırmızı çizgi çatlağın üzerine oturuyor.
+- Çatlak kalınlığı örnekler arasında belirgin farklılık gösteriyor (kalın ve düzensiz çatlaktan ince çizgiye kadar).
+- Asfalt zemin iri taneli ve yüksek kontrastlı, kenar tabanlı yöntemlerde doku kaynaklı yanlış alarm riski var.
+- Yama boyutları tek tip değil (çoğu 640x360, bir kısmı dikey 360x640), ön işlemede sabit boyuta getirilmesi gerekiyor.
+- Bazı yamalarda çatlak yamanın yalnızca küçük bir kısmında, maske de buna uygun şekilde küçük.
+
+### SDNET2018
+- Etiket görüntü düzeyinde, çatlak piksellerin çok küçük bir oranı olabiliyor (örneğin köprü tabliyesi örneğinde çatlak yamanın üst kenarında ince bir iz).
+- İncelenen çatlaklı duvar örneğinde çatlak bu çözünürlükte gözle seçilemedi, bazı örneklerde çatlak çok silik.
+- Çatlaksız örneklerde çatlağa benzeyebilecek yapılar var: kaldırımda koyu çukurlar ve çakıllar, duvarda küçük koyu gözenekler (hava boşlukları).
+- Yüzey türleri arasında renk ve doku farkı büyük (gri tabliye, pembe-kahverengi kaldırım, mavimsi duvar). Gri tonlamaya dönüştürme ve kontrast normalleştirme (CLAHE) bu farkı azaltabilir.
+
+### Çıkarımlar (ön işleme ve H2 için)
+- Yanlış alarm riski: koyu gözenekler, çukurlar ve iri taneli doku. Morfolojik süzme (örneğin çok küçük koyu bileşenleri eleme) gerekebilir.
+- Sabit boyuta yeniden boyutlandırma ve kontrast iyileştirme ön işleme hattına eklenmeli.
