@@ -57,7 +57,6 @@ python src/verify_crack500.py
 | `src/make_sample_figures.py` | Rapor için örnek figürler (`docs/`) |
 | `src/preprocess.py` | Ön işleme hattı (boyutlandırma, gri tonlama, gürültü azaltma, CLAHE) |
 | `src/make_preprocess_figure.py` | Ön işleme adımlarının öncesi/sonrası figürü |
-| `src/make_preprocess_compare.py` | Farklı ön işleme ayarlarının karşılaştırma figürü |
 | `src/run_preprocess_batch.py` | Hattı örnek kümede toplu çalıştırıp kontrol eder |
 
 Veri kümeleri hakkında ayrıntılı notlar: `docs/dataset_notes.md`
