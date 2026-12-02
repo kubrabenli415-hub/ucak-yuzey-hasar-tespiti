@@ -38,8 +38,8 @@ Yüzey türü ve etikete göre dağılım (çatlaksız / çatlaklı):
 - **İndirme:** Yazarların GitHub deposundaki (fyangneil/pavement-crack-detection) Google Drive bağlantısı, "pavement crack datasets" zip'i.
 - **Kullanılan sürüm:** Kırpılmış yamalar (traincrop, valcrop, testcrop).
 - **Ayrım:** Yazarların resmi listeleri kullanıldı: eğitim 1.896, doğrulama 348, test 1.124 (toplam 3.368 görüntü + maske çifti). Doğrulamada eksik dosya yok.
-- **Maske:** Tek kanallı, ikili. Değerler 0 ve 255: arka plan 0, çatlak 255. Kodda mask > 0 ile ikili hâle getirilecek.
-- **Boyut:** Örneklenen görüntülerin çoğu 640x360 (genişlik x yükseklik), az sayıda 360x640 ve 648x484 var. Ön işlemede sabit boyuta getirilecek.
+- **Maske:** Tek kanallı, ikili. Değerler 0 ve 255: arka plan 0, çatlak 255. ... Kodda `preprocess_mask` fonksiyonu `mask > 0` kuralıyla ikili (0/1) hâle getirir.
+- **Boyut:** Örneklenen görüntülerin çoğu 640x360 (genişlik x yükseklik), az sayıda 360x640 ve 648x484 var. Ön işlemede en uzun kenar 640 pikselle sınırlanır (büyütme yok), bu yüzden 648x484 gibi yamalar hafifçe küçülür, diğerleri değişmez.
 - Betik: src/verify_crack500.py
 - Listeler: data/splits/crack500_train.txt, crack500_val.txt, crack500_test.txt
 
@@ -47,7 +47,6 @@ Yüzey türü ve etikete göre dağılım (çatlaksız / çatlaklı):
 
 (Henüz toplanmadı. Kaynak ve lisans bilgisi docs/aircraft_sources.csv içinde tutulacak.)
 
-## 4. Gözlemler
 
 ## 4. Gözlemler
 
@@ -68,4 +67,16 @@ Aşağıdaki gözlemler `docs/ornek_sdnet2018.png` ve `docs/ornek_crack500.png` 
 
 ### Çıkarımlar (ön işleme ve H2 için)
 - Yanlış alarm riski: koyu gözenekler, çukurlar ve iri taneli doku. Morfolojik süzme (örneğin çok küçük koyu bileşenleri eleme) gerekebilir.
-- Sabit boyuta yeniden boyutlandırma ve kontrast iyileştirme ön işleme hattına eklenmeli.
+- Boyut sınırlama ve kontrast iyileştirme ön işleme hattına eklendi (bkz. bölüm 5).
+
+## 5. Ön işleme hattı
+
+- Kod: `src/preprocess.py` (tüm parametreler `DEFAULT_CONFIG` içinde)
+- Sıra: boyutlandırma, gri tonlama, (isteğe bağlı ışık düzeltme), gürültü azaltma, CLAHE
+- Başlangıç ayarı: en uzun kenar en fazla 640 piksel (büyütme yok), medyan filtre 3x3, CLAHE clipLimit=1.0 ve 8x8 blok, ışık düzeltme kapalı
+- Maskeler görüntüyle aynı ölçekte, en yakın komşu enterpolasyonuyla küçültülür ve `mask > 0` ile ikili (0/1) yapılır
+- Gürültü azaltma CLAHE'den önce yapılır, çünkü CLAHE gürültüyü de güçlendirir
+- Denemeler: `src/make_preprocess_figure.py`, `src/make_preprocess_compare.py` (çıktılar `docs/onisleme_*.png`), toplu kontrol: `src/run_preprocess_batch.py`
+- Denemeler (3 örnek görüntü, seed=42, gözle karşılaştırma): Gauss filtre medyana göre belirgin fark vermedi, medyan korundu. Işık düzeltme (arka plana bölme) örneklerdeki aydınlatma homojen olduğu için gereksiz bulundu, Crack500'de gürültüyü artırdı ve SDNET kaldırımda çatlak kenarında parlak halka artefaktı üretti. CLAHE clipLimit=2.0 asfalt dokusunu ve duvardaki gözenekleri güçlendirdi, 1.0 değerinde çatlak yine net seçilirken zemin dokusu daha sakin kaldı.
+- Karar: yukarıdaki başlangıç ayarı kullanılacak. Ayarlar H2'de bölütleme sonuçlarına (F1, IoU) göre yeniden değerlendirilecek.
+- Toplu kontrol: Crack500 ve SDNET2018 eğitim listelerinden rastgele 100'er görüntü (seed=42) hatasız işlendi. Crack500'de görüntü ve maske boyutları uyumlu, maske değerleri yalnızca 0 ve 1. Çıktı boyutları: Crack500'de 98 görüntü 360x640, birer görüntü 478x640 (648x484'ten küçültülmüş) ve 640x360; SDNET2018'de tümü 256x256. Çıktılar `data/processed/` altında (depoya gönderilmez).

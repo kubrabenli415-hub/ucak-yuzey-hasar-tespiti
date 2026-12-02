@@ -55,6 +55,10 @@ python src/verify_crack500.py
 | `src/make_splits_sdnet.py` | SDNET2018 eğitim/test ayrımı |
 | `src/verify_crack500.py` | Crack500 listelerini doğrular, maske değerlerini gösterir |
 | `src/make_sample_figures.py` | Rapor için örnek figürler (`docs/`) |
+| `src/preprocess.py` | Ön işleme hattı (boyutlandırma, gri tonlama, gürültü azaltma, CLAHE) |
+| `src/make_preprocess_figure.py` | Ön işleme adımlarının öncesi/sonrası figürü |
+| `src/make_preprocess_compare.py` | Farklı ön işleme ayarlarının karşılaştırma figürü |
+| `src/run_preprocess_batch.py` | Hattı örnek kümede toplu çalıştırıp kontrol eder |
 
 Veri kümeleri hakkında ayrıntılı notlar: `docs/dataset_notes.md`
 
@@ -63,7 +67,7 @@ Veri kümeleri hakkında ayrıntılı notlar: `docs/dataset_notes.md`
 - [x] H1: Ortam kurulumu
 - [x] H1: SDNET2018 ve Crack500 eğitim/test ayrımı
 - [ ] H1: 40 gerçek uçak yüzeyi görüntüsü
-- [ ] H1: Ön işleme hattı
+- [x] H1: Ön işleme hattı
 - [ ] H1: Defect injection ve 100 görüntülük test seti
 - [ ] H2: Çatlak bölütleme
 - [ ] H3: Doku analizi
