@@ -58,6 +58,8 @@ python src/verify_crack500.py
 | `src/preprocess.py` | Ön işleme hattı (boyutlandırma, gri tonlama, gürültü azaltma, CLAHE) |
 | `src/make_preprocess_figure.py` | Ön işleme adımlarının öncesi/sonrası figürü |
 | `src/run_preprocess_batch.py` | Hattı örnek kümede toplu çalıştırıp kontrol eder |
+| `src/inject_defects.py` | Sentetik hasar ekleme (çatlak, boya kabarması, korozyon) ve maske üretimi |
+| `src/run_inject_demo.py` | Defect injection denemesi, örnek figürler ve metadata |
 
 Veri kümeleri hakkında ayrıntılı notlar: `docs/dataset_notes.md`
 

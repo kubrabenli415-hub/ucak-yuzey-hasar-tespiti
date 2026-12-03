@@ -80,3 +80,13 @@ Aşağıdaki gözlemler `docs/ornek_sdnet2018.png` ve `docs/ornek_crack500.png` 
 - Denemeler (3 örnek görüntü, seed=42, gözle karşılaştırma): Gauss filtre medyana göre belirgin fark vermedi, medyan korundu. Işık düzeltme (arka plana bölme) örneklerdeki aydınlatma homojen olduğu için gereksiz bulundu, Crack500'de gürültüyü artırdı ve SDNET kaldırımda çatlak kenarında parlak halka artefaktı üretti. CLAHE clipLimit=2.0 asfalt dokusunu ve duvardaki gözenekleri güçlendirdi, 1.0 değerinde çatlak yine net seçilirken zemin dokusu daha sakin kaldı.
 - Karar: yukarıdaki başlangıç ayarı kullanılacak. Ayarlar H2'de bölütleme sonuçlarına (F1, IoU) göre yeniden değerlendirilecek.
 - Toplu kontrol: Crack500 ve SDNET2018 eğitim listelerinden rastgele 100'er görüntü (seed=42) hatasız işlendi. Crack500'de görüntü ve maske boyutları uyumlu, maske değerleri yalnızca 0 ve 1. Çıktı boyutları: Crack500'de 98 görüntü 360x640, birer görüntü 478x640 (648x484'ten küçültülmüş) ve 640x360; SDNET2018'de tümü 256x256. Çıktılar `data/processed/` altında (depoya gönderilmez).
+
+## 6. Sentetik hasar ekleme (defect injection)
+
+- Kod: `src/inject_defects.py` (tüm parametreler `CFG` içinde), deneme: `src/run_inject_demo.py`
+- Üç hasar türü: çatlak (rastgele yürüyüşle kıvrımlı çizgi, dallanma), boya kabarması (yassı kubbeler, yükseklik haritasından ışık gölgesi), korozyon (gürültü tabanlı düzensiz lekeler, kahverengi-turuncu ton)
+- Her üretimde sınıf kodlu hasar maskesi otomatik üretilir: 0 arka plan, 1 çatlak, 2 boya kabarması, 3 korozyon
+- Boyutlar görüntünün en uzun kenarına göre ölçeklenir, aynı kod 256x256 yamalarda ve büyük uçak fotoğraflarında çalışır
+- Tekrarlanabilirlik: her görüntü için `seed` kaydedilir (`data/synthetic/demo_metadata.csv`)
+- Deneme: SDNET2018 geliştirme alt kümesinden 12 çatlaksız yamaya (her yüzey türünden 4) 4 varyant uygulandı, 48 görüntü ve maske üretildi. Figürler: `docs/defect_injection_ornekler.png`, `docs/defect_injection_maskeler.png`
+- Sınırlılık: Sentetik hasarlar gerçek hasarın yerine geçmez. Parametreler uçak yüzeyi görüntüleri toplandığında gözle ayarlanacaktır.
