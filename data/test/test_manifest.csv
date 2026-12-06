@@ -1,0 +1,101 @@
+﻿id,kaynak,dosya,maske,sinif,gorunurluk,koken,orijinal_dosya,veri_seti
+test_001,gercek,test_001.jpg,test_001.png,catlak,gercek,ucak_001,-2_jpg.rf.5adb93e5bdf5b6d0b8e00c74564d11e4.jpg,Aircraft-Surface-Damage
+test_002,gercek,test_002.jpg,test_002.png,catlak,gercek,ucak_002,20140704_180951-1-1-_jpg.rf.65c8486708b388f524f05b7c700b1da5.jpg,Aircraft-Surface-Damage
+test_003,gercek,test_003.jpg,test_003.png,catlak,gercek,ucak_003,9WJFR_jpg.rf.703b3a94de6d31d14d172e9996096c65.jpg,Aircraft-Surface-Damage
+test_004,gercek,test_004.jpg,test_004.png,catlak,gercek,ucak_004,cd_2608_11_jpg.rf.649d2f2e7bf617c2871e1c563be72c3a.jpg,Aircraft-Surface-Damage
+test_005,gercek,test_005.jpg,test_005.png,catlak,gercek,ucak_005,DSC_0547_jpg.rf.f29d3ba7bb3ff9e979fed745c71b8fcb.jpg,Aircraft-Surface-Damage
+test_006,gercek,test_006.jpg,test_006.png,catlak,gercek,ucak_006,IMG_20230512_124824_jpg.rf.8f81bab526659491c052ea2905ecb3a8.jpg,Aircraft-Surface-Damage
+test_007,gercek,test_007.jpg,test_007.png,catlak,gercek,ucak_007,IMG_20230513_095207_jpg.rf.140ae4a27d473cbcf82c8a029c6f78db.jpg,Aircraft-Surface-Damage
+test_008,gercek,test_008.jpg,test_008.png,catlak,gercek,ucak_008,IMG_20230513_100206_jpg.rf.e3fb649ce4b9a299bf4c2fb0d21daf19.jpg,Aircraft-Surface-Damage
+test_009,gercek,test_009.jpg,test_009.png,catlak,gercek,ucak_009,IMG_20230513_102808_jpg.rf.14d65f09242e94701dc7034244dac4d5.jpg,Aircraft-Surface-Damage
+test_010,gercek,test_010.jpg,test_010.png,catlak,gercek,ucak_010,IMG_20230511_101112_jpg.rf.7f24755f82c87b9cb07c460339e66c98.jpg,Aircraft-Skin-Defects-New-Dataset
+test_011,gercek,test_011.jpg,test_011.png,catlak,gercek,ucak_011,IMG_20230511_102400_jpg.rf.0a03658e121b1095a1730b0fa16b4134.jpg,Aircraft-Skin-Defects-New-Dataset
+test_012,gercek,test_012.jpg,test_012.png,catlak,gercek,ucak_012,IMG_20230511_105526_jpg.rf.fcb6aa542061622eac4a9b40573a94db.jpg,Aircraft-Skin-Defects-New-Dataset
+test_013,gercek,test_013.jpg,test_013.png,catlak,gercek,ucak_013,IMG_20230512_131518_jpg.rf.cd1aeb7e4e3d1c206fb610d4c79c36a6.jpg,Aircraft-Skin-Defects-New-Dataset
+test_014,gercek,test_014.jpg,test_014.png,korozyon,gercek,ucak_014,G3-59-_JPG_jpg.rf.f908b74906c78f5632490690c285c7db.jpg,Aircraft-Surface-Damage
+test_015,gercek,test_015.jpg,test_015.png,korozyon,gercek,ucak_015,IMG44_jpg.rf.cee312cb31af0f5632508f75f74d412d.jpg,Aircraft-Surface-Damage
+test_016,gercek,test_016.jpg,test_016.png,korozyon,gercek,ucak_016,IMG60_jpg.rf.ce63f6017940c08ffb2afb6e3f50d363.jpg,Aircraft-Surface-Damage
+test_017,gercek,test_017.jpg,test_017.png,korozyon,gercek,ucak_017,IMG62_jpg.rf.8c4a12b48180462a65ef3f6679bc6a93.jpg,Aircraft-Surface-Damage
+test_018,gercek,test_018.jpg,test_018.png,korozyon,gercek,ucak_018,IMG_20230511_105606_jpg.rf.5b2798c1dfb26dbe2ef764cb208c97a1.jpg,Aircraft-Surface-Damage
+test_019,gercek,test_019.jpg,test_019.png,korozyon,gercek,ucak_019,IMG_20230512_115825_jpg.rf.24533b5190ab5bd872647f89dac0417b.jpg,Aircraft-Surface-Damage
+test_020,gercek,test_020.jpg,test_020.png,korozyon,gercek,ucak_020,IMG_20230513_102413_jpg.rf.66b418e8e8ae010047620f723cef9744.jpg,Aircraft-Surface-Damage
+test_021,gercek,test_021.jpg,test_021.png,korozyon,gercek,ucak_021,LINE_ALBUM_220324_85_jpg.rf.d116681788407c5d4d05c07908687684.jpg,Aircraft-Surface-Damage
+test_022,gercek,test_022.jpg,test_022.png,korozyon,gercek,ucak_022,LINE_ALBUM_220324_92_jpg.rf.4e3d84f54dc43130d1441a1ae32f9d9c.jpg,Aircraft-Surface-Damage
+test_023,gercek,test_023.jpg,test_023.png,boya,gercek,ucak_023,20220424_140515_022_jpg.rf.ebacf109412a73c3e9e4662d344f2a36.jpg,Aircraft-Surface-Damage
+test_024,gercek,test_024.jpg,test_024.png,boya,gercek,ucak_024,IMG22_jpg.rf.f4838220f298bbfc8afe7b0727befee9.jpg,Aircraft-Surface-Damage
+test_025,gercek,test_025.jpg,test_025.png,boya,gercek,ucak_025,IMG61_jpg.rf.20dd48c143f662c2f00073f4ad22b955.jpg,Aircraft-Surface-Damage
+test_026,gercek,test_026.jpg,test_026.png,boya,gercek,ucak_026,IMG_20230511_095716_jpg.rf.3bf11021ceb48c9b3e093b6730dcbac2.jpg,Aircraft-Surface-Damage
+test_027,gercek,test_027.jpg,test_027.png,boya,gercek,ucak_027,IMG_20230511_100642_jpg.rf.39e70dfa3913cbee57ff8bf9d87f48b5.jpg,Aircraft-Surface-Damage
+test_028,gercek,test_028.jpg,test_028.png,boya,gercek,ucak_028,IMG_20230512_120135_jpg.rf.4f982ad1fd7829fc91c74c4b0c0443d0.jpg,Aircraft-Surface-Damage
+test_029,gercek,test_029.jpg,test_029.png,boya,gercek,ucak_029,IMG_20230511_100241_jpg.rf.4ac0c5221f22b2bb83096ca4620afea3.jpg,Aircraft-Skin-Defects-New-Dataset
+test_030,gercek,test_030.jpg,test_030.png,boya,gercek,ucak_030,IMG_20230511_100741_jpg.rf.03e0b80a6fb499721a190b6c764d08ba.jpg,Aircraft-Skin-Defects-New-Dataset
+test_031,gercek,test_031.jpg,test_031.png,boya,gercek,ucak_031,IMG_20230511_101212_jpg.rf.01e1c9be3ab8dae2ebc03d119af83e4c.jpg,Aircraft-Skin-Defects-New-Dataset
+test_032,gercek,test_032.jpg,test_032.png,boya,gercek,ucak_032,IMG_20230511_102036_jpg.rf.c3c88708c6ec58a06863418ca0fb2f7b.jpg,Aircraft-Skin-Defects-New-Dataset
+test_033,gercek,test_033.jpg,test_033.png,boya,gercek,ucak_033,IMG_20230511_102433_jpg.rf.177f95fb81a94c4fcf1255de336cd5b7.jpg,Aircraft-Skin-Defects-New-Dataset
+test_034,gercek,test_034.jpg,test_034.png,boya,gercek,ucak_034,IMG_20230511_104415_jpg.rf.bfe45c5c059c1d08768941a7efceff6f.jpg,Aircraft-Skin-Defects-New-Dataset
+test_035,gercek,test_035.jpg,test_035.png,hasarsiz,gercek,ucak_035,LINE_ALBUM_220324_108_jpg.rf.1186b506da3e4d00516f92d7015988bb.jpg,Aircraft-Surface-Damage
+test_036,gercek,test_036.jpg,test_036.png,hasarsiz,gercek,ucak_036,LINE_ALBUM_220324_122_jpg.rf.8dc666758a72be7cc967d2c8cf06f47b.jpg,Aircraft-Surface-Damage
+test_037,gercek,test_037.jpg,test_037.png,hasarsiz,gercek,ucak_037,LINE_ALBUM_220324_123_jpg.rf.4846c0843340ceba59859600a39f402a.jpg,Aircraft-Surface-Damage
+test_038,gercek,test_038.jpg,test_038.png,hasarsiz,gercek,ucak_038,LINE_ALBUM_220324_58_jpg.rf.3525cd01d509ce8096bd3f7385b8b485.jpg,Aircraft-Surface-Damage
+test_039,gercek,test_039.jpg,test_039.png,hasarsiz,gercek,ucak_039,LINE_ALBUM_220324_64_jpg.rf.6f7715dd8a0f4c32297f8f550060daab.jpg,Aircraft-Surface-Damage
+test_040,gercek,test_040.jpg,test_040.png,hasarsiz,gercek,ucak_040,IMG_20230513_095353_jpg.rf.71e3d0d29e78e7f7e43811797526caf5.jpg,Aircraft-Skin-Defects-New-Dataset
+test_041,sentetik,test_041.png,test_041.png,catlak,iyi,syn_001,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_042,sentetik,test_042.png,test_042.png,catlak,iyi,syn_002,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_043,sentetik,test_043.png,test_043.png,catlak,iyi,syn_003,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_044,sentetik,test_044.png,test_044.png,kabarma,iyi,syn_004,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_045,sentetik,test_045.png,test_045.png,kabarma,zayif,syn_005,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_046,sentetik,test_046.png,test_046.png,kabarma,zayif,syn_006,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_047,sentetik,test_047.png,test_047.png,korozyon,iyi,syn_007,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_048,sentetik,test_048.png,test_048.png,korozyon,iyi,syn_008,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_049,sentetik,test_049.png,test_049.png,korozyon,iyi,syn_009,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_050,sentetik,test_050.png,test_050.png,karma,iyi,syn_010,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_051,sentetik,test_051.png,test_051.png,karma,iyi,syn_011,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_052,sentetik,test_052.png,test_052.png,karma,iyi,syn_012,temiz_001.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_053,sentetik,test_053.png,test_053.png,catlak,iyi,syn_013,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_054,sentetik,test_054.png,test_054.png,catlak,iyi,syn_014,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_055,sentetik,test_055.png,test_055.png,catlak,iyi,syn_015,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_056,sentetik,test_056.png,test_056.png,kabarma,zayif,syn_016,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_057,sentetik,test_057.png,test_057.png,kabarma,zayif,syn_017,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_058,sentetik,test_058.png,test_058.png,kabarma,zayif,syn_018,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_059,sentetik,test_059.png,test_059.png,korozyon,iyi,syn_019,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_060,sentetik,test_060.png,test_060.png,korozyon,iyi,syn_020,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_061,sentetik,test_061.png,test_061.png,korozyon,iyi,syn_021,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_062,sentetik,test_062.png,test_062.png,karma,iyi,syn_022,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_063,sentetik,test_063.png,test_063.png,karma,iyi,syn_023,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_064,sentetik,test_064.png,test_064.png,karma,iyi,syn_024,temiz_002.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_065,sentetik,test_065.png,test_065.png,catlak,iyi,syn_025,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_066,sentetik,test_066.png,test_066.png,catlak,iyi,syn_026,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_067,sentetik,test_067.png,test_067.png,catlak,iyi,syn_027,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_068,sentetik,test_068.png,test_068.png,kabarma,zayif,syn_028,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_069,sentetik,test_069.png,test_069.png,kabarma,zayif,syn_029,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_070,sentetik,test_070.png,test_070.png,kabarma,zayif,syn_030,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_071,sentetik,test_071.png,test_071.png,korozyon,iyi,syn_031,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_072,sentetik,test_072.png,test_072.png,korozyon,iyi,syn_032,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_073,sentetik,test_073.png,test_073.png,korozyon,iyi,syn_033,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_074,sentetik,test_074.png,test_074.png,karma,iyi,syn_034,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_075,sentetik,test_075.png,test_075.png,karma,iyi,syn_035,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_076,sentetik,test_076.png,test_076.png,karma,iyi,syn_036,temiz_003.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_077,sentetik,test_077.png,test_077.png,catlak,iyi,syn_037,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_078,sentetik,test_078.png,test_078.png,catlak,iyi,syn_038,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_079,sentetik,test_079.png,test_079.png,catlak,iyi,syn_039,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_080,sentetik,test_080.png,test_080.png,kabarma,zayif,syn_040,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_081,sentetik,test_081.png,test_081.png,kabarma,zayif,syn_041,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_082,sentetik,test_082.png,test_082.png,kabarma,zayif,syn_042,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_083,sentetik,test_083.png,test_083.png,korozyon,iyi,syn_043,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_084,sentetik,test_084.png,test_084.png,korozyon,iyi,syn_044,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_085,sentetik,test_085.png,test_085.png,korozyon,iyi,syn_045,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_086,sentetik,test_086.png,test_086.png,karma,iyi,syn_046,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_087,sentetik,test_087.png,test_087.png,karma,iyi,syn_047,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_088,sentetik,test_088.png,test_088.png,karma,iyi,syn_048,temiz_004.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_089,sentetik,test_089.png,test_089.png,catlak,iyi,syn_049,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_090,sentetik,test_090.png,test_090.png,catlak,iyi,syn_050,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_091,sentetik,test_091.png,test_091.png,catlak,iyi,syn_051,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_092,sentetik,test_092.png,test_092.png,kabarma,zayif,syn_052,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_093,sentetik,test_093.png,test_093.png,kabarma,zayif,syn_053,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_094,sentetik,test_094.png,test_094.png,kabarma,zayif,syn_054,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_095,sentetik,test_095.png,test_095.png,korozyon,iyi,syn_055,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_096,sentetik,test_096.png,test_096.png,korozyon,iyi,syn_056,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_097,sentetik,test_097.png,test_097.png,korozyon,iyi,syn_057,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_098,sentetik,test_098.png,test_098.png,karma,iyi,syn_058,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_099,sentetik,test_099.png,test_099.png,karma,iyi,syn_059,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)
+test_100,sentetik,test_100.png,test_100.png,karma,iyi,syn_060,temiz_005.jpg,sentetik (taban: Aircraft-Skin-Defects)

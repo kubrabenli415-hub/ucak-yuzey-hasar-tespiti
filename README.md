@@ -73,3 +73,4 @@ Veri kümeleri hakkında ayrıntılı notlar: `docs/dataset_notes.md`
 - [ ] H2: Çatlak bölütleme
 - [ ] H3: Doku analizi
 - [ ] H4: Prototip ve değerlendirme
+- H1 tamamlandı: 40 gerçek uçak görüntüsü (elle maskeli), 60 sentetik görüntü, 100'lük test seti. Ayrıntı: docs/dataset_notes.md bölüm 7.

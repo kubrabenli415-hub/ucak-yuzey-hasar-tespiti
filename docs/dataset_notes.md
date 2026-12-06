@@ -90,3 +90,63 @@ Aşağıdaki gözlemler `docs/ornek_sdnet2018.png` ve `docs/ornek_crack500.png` 
 - Tekrarlanabilirlik: her görüntü için `seed` kaydedilir (`data/synthetic/demo_metadata.csv`)
 - Deneme: SDNET2018 geliştirme alt kümesinden 12 çatlaksız yamaya (her yüzey türünden 4) 4 varyant uygulandı, 48 görüntü ve maske üretildi. Figürler: `docs/defect_injection_ornekler.png`, `docs/defect_injection_maskeler.png`
 - Sınırlılık: Sentetik hasarlar gerçek hasarın yerine geçmez. Parametreler uçak yüzeyi görüntüleri toplandığında gözle ayarlanacaktır.
+- Gözlem (SDNET2018 beton yamalarındaki denemeler): maskeler görüntüdeki hasarla aynı konumda. Korozyon üç yüzeyde de net görünüyor. Boya kabarması ve çatlak dokulu/koyu yüzeyde (taneli kaldırım) düşük görünürlükte kalıyor. Bu yüzden test setini oluştururken her sentetik hasar için görünürlük ölçüsü hesaplanacak ve düşük görünürlüklü örnekler elenecek. Taban görüntüler hasarsız ve pürüzsüz panellerden seçilecek.
+
+## 7. Gerçek uçak görüntüleri, maskeler ve test seti (H1 sonu)
+
+### 7.1 Gerçek uçak görüntüleri (40 adet)
+
+| Sınıf | Adet | Kaynak |
+|---|---|---|
+| Çatlak | 13 | Aircraft-Surface-Damage 9, Aircraft-Skin-Defects (MauriS) 4 |
+| Boya (soyulma/kabarma) | 12 | Aircraft-Surface-Damage 6, MauriS 6 |
+| Korozyon (pas) | 9 | Aircraft-Surface-Damage 9 |
+| Hasarsız panel | 6 | Aircraft-Surface-Damage 5, MauriS 1 |
+
+Kaynaklar (CC BY 4.0, atıf gerekir):
+- Aircraft-Surface-Damage, Lemi Debele: https://universe.roboflow.com/lemi-debele/aircraft-surface-damage
+- Aircraft-Skin-Defects-New-Dataset, MauriS: https://universe.roboflow.com/mauris/aircraft-skin-defects-new-dataset-jostu
+
+Dosya başına kaynak, yazar, lisans ve orijinal ad `docs/aircraft_sources.csv` içinde.
+
+**Seçim süreci.** Roboflow COCO dışa aktarımlarından aday görüntüler otomatik süzüldü
+(en çok 4 kutu, kutu alanı görüntünün %2-50'si, en küçük kenar 400 px, aynı çekim
+serisinden tek görüntü) ve her aday elle incelendi. Elenenler: üzerine kalemle işaret
+çizilmiş, uçak olmayan (direk/kule), kutusu çok küçük, aynı seriden olan görüntüler.
+
+### 7.2 Maskeler
+
+Roboflow dışa aktarımları yalnızca sınır kutusu içerir. Maskeler `src/draw_masks.py` ile
+**elle** çizildi (sınır kutularından ya da kendi algoritmamızdan türetilmedi; aksi hâlde
+sonuçlar yapay olarak yüksek çıkardı). Kodlar: 0 arka plan, 1 çatlak, 2 boya kabarması,
+3 korozyon. Kurallar:
+- Çatlak ince çizgi olarak, boya soyulması ve pas dolu alan olarak işaretlendi.
+- Delikler çatlak sayılmadı, maskeye girmedi.
+- Hasarsız görüntülerin maskesi boş.
+- `src/check_masks.py` boyut, kod ve sınıf tutarlılığını doğrular; özet `docs/masks_overview.png`.
+
+### 7.3 Sentetik küme (60 adet)
+
+5 hasarsız uçak tabanına (`data/raw/aircraft_clean`) `src/make_synthetic_set.py` ile
+tabana 12 hasar eklendi (3 çatlak, 3 kabarma, 3 korozyon, 3 karma). Her görüntü için seed,
+taban ve piksel sayıları `data/synthetic/synthetic_metadata.csv` içinde. Görünürlük ölçüsü,
+hasarın gri düzeyi ile çevresindeki halkanın farkıdır; 14 kabarma görüntüsü "zayıf" işaretli.
+
+### 7.4 Test seti (100 görüntü)
+
+`src/make_test_set.py` 40 gerçek ve 60 sentetik görüntüyü `data/test/` altında toplar;
+`test_manifest.csv` içinde `kaynak` (gercek/sentetik), sınıf ve görünürlük sütunları var.
+Sızıntı kontrolü (`docs/test_set_summary.md`): taban fotoğrafları gerçek test görüntülerinden
+farklı dosyalar, aynı çekim dakikasından çift yok. Test görüntüleri parametre ayarında
+kullanılmayacak.
+
+### 7.5 Sınırlılıklar
+
+- Gerçek görüntülerin çoğu tek uçaktan ve birkaç günlük çekimden; çeşitlilik dar.
+- Sentetik tabanların beşi de aynı uçak, aynı panel ve aynı çekim serisinden; tabanda
+  maskelenmemiş gerçek bir ince çizik var.
+- Sentetik hasarlar gerçekçi değil (çatlaklar fazla kalın ve yumuşak, kabarma kabarcık şeklinde);
+  bu küme kontrollü deney içindir. Başarı rakamları gerçek 40 görüntü üzerinden raporlanmalı.
+- "Boya kabarması" sınıfı gerçek verilerde çoğunlukla boya soyulması (paint-off).
+- `ucak_014`'ün uçak parçası olduğu belirsiz; `ucak_016`, `ucak_017`, `ucak_025` aynı bölgeyi
+  farklı sınıflarla gösteriyor. Küçük lekeler ve ince boya çatlakları maskelenmedi.
