@@ -1,0 +1,20 @@
+﻿yontem,ayar,birlesik_f1,birlesik_iou,birlesik_f1_tol
+ridge,yuzdelik 85 (esik 20.7) min_alan 400,0.2886,0.1686,0.3345
+ridge,yuzdelik 85 (esik 20.7) min_alan 800,0.302,0.1779,0.3503
+ridge,yuzdelik 85 (esik 20.7) min_alan 1200,0.3028,0.1784,0.3514
+ridge,yuzdelik 88 (esik 22.7) min_alan 400,0.294,0.1723,0.3461
+ridge,yuzdelik 88 (esik 22.7) min_alan 800,0.3023,0.178,0.3561
+ridge,yuzdelik 88 (esik 22.7) min_alan 1200,0.298,0.1751,0.3513
+ridge,yuzdelik 90 (esik 24.2) min_alan 400,0.2911,0.1704,0.3478
+ridge,yuzdelik 90 (esik 24.2) min_alan 800,0.2947,0.1728,0.3523
+ridge,yuzdelik 90 (esik 24.2) min_alan 1200,0.2861,0.167,0.3426
+ridge,yuzdelik 92 (esik 26.1) min_alan 400,0.2773,0.161,0.3381
+ridge,yuzdelik 92 (esik 26.1) min_alan 800,0.2703,0.1563,0.3295
+ridge,yuzdelik 92 (esik 26.1) min_alan 1200,0.2543,0.1457,0.3095
+ridge,yuzdelik 94 (esik 28.6) min_alan 400,0.2457,0.14,0.3088
+ridge,yuzdelik 94 (esik 28.6) min_alan 800,0.2218,0.1248,0.2771
+ridge,yuzdelik 94 (esik 28.6) min_alan 1200,0.1952,0.1081,0.2419
+black-hat,cekirdek 31 esik 40 min_alan 300,0.1463,0.0789,0.1679
+black-hat,cekirdek 31 esik 55 min_alan 300,0.1666,0.0909,0.1926
+black-hat,cekirdek 31 esik 70 min_alan 300,0.1676,0.0915,0.1977
+black-hat,cekirdek 31 esik 90 min_alan 300,0.1376,0.0739,0.1717
