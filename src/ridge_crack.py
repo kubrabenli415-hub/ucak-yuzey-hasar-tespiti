@@ -35,7 +35,8 @@ BH_CEKIRDEK = 31                     # karşılaştırma: black-hat
 BH_ESIKLER = [40, 55, 70, 90]
 
 
-def ridge_yaniti(gri):
+def ridge_yaniti(gri, kutup="koyu"):
+    """kutup: "koyu" (koyu çizgi, varsayılan), "acik" (açık çizgi) veya "ikisi" (ikisinin maksimumu)."""
     g0 = gri.astype(np.float32)
     en = np.zeros_like(g0)
     for s in SIGMALAR:
@@ -46,8 +47,15 @@ def ridge_yaniti(gri):
         ort = (gxx + gyy) / 2.0
         fark = np.sqrt(((gxx - gyy) / 2.0) ** 2 + gxy ** 2)
         l1, l2 = ort + fark, ort - fark          # l1 >= l2
-        r = np.maximum(0.0, l1 - np.abs(l2)) * s * s   # s^2: ölçekler arası eşitleme
-        en = np.maximum(en, r)
+        koyu = np.maximum(0.0, l1 - np.abs(l2))   # koyu çizgi: büyük özdeğer pozitif
+        acik = np.maximum(0.0, -l2 - np.abs(l1))  # açık çizgi: küçük özdeğer negatif
+        if kutup == "koyu":
+            r = koyu
+        elif kutup == "acik":
+            r = acik
+        else:
+            r = np.maximum(koyu, acik)
+        en = np.maximum(en, r * s * s)           # s^2: ölçekler arası eşitleme
     return en
 
 
