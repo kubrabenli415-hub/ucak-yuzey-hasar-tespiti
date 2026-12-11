@@ -169,5 +169,60 @@ def main():
         print("Yazıldı: dev_sizinti.png")
 
 
+def ucak_dev_maskeler():
+    """Roboflow COCO poligonlarından ayar kümesi maskeleri üretir + kontrol sayfası."""
+    import numpy as np
+    klasor = ROOT / "data" / "dev_ucak_coco"
+    with open(klasor / "train" / "_annotations.coco.json", encoding="utf-8") as f:
+        coco = json.load(f)
+    print("Siniflar:", {c["id"]: c["name"] for c in coco["categories"]})
+    gruplar = {}
+    for a in coco["annotations"]:
+        gruplar.setdefault(a["image_id"], []).append(a)
+    (klasor / "masks").mkdir(exist_ok=True)
+    kartlar, oranlar = [], []
+    for im in coco["images"]:
+        img = cv2.imread(str(klasor / "train" / im["file_name"]))
+        h, w = img.shape[:2]
+        sx, sy = w / im["width"], h / im["height"]
+        maske = np.zeros((h, w), np.uint8)
+        rle = 0
+        for a in gruplar.get(im["id"], []):
+            if not isinstance(a["segmentation"], list):
+                rle += 1
+                continue
+            for poli in a["segmentation"]:
+                p = np.array(poli, np.float32).reshape(-1, 2) * [sx, sy]
+                cv2.fillPoly(maske, [p.round().astype(np.int32)], 255)
+        kimlik = im["file_name"].split("_jpg")[0]
+        cv2.imwrite(str(klasor / "masks" / (kimlik + ".png")), maske)
+        oran = (maske > 0).mean()
+        oranlar.append(oran)
+        print("%s  %dx%d  poligon=%d  maske_orani=%.5f  rle=%d" % (
+            kimlik, w, h, len(gruplar.get(im["id"], [])), oran, rle))
+        kucuk = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), (512, 512), interpolation=cv2.INTER_AREA)
+        km = cv2.resize(maske, (512, 512), interpolation=cv2.INTER_AREA) > 0
+        kucuk[km] = (255, 0, 0)
+        kartlar.append((kimlik, kucuk))
+    print("Goruntu: %d | ortalama maske orani: %.5f | min %.5f | max %.5f" % (
+        len(oranlar), np.mean(oranlar), min(oranlar), max(oranlar)))
+    fig, ax = plt.subplots(4, 4, figsize=(16, 16))
+    for a_ in ax.ravel():
+        a_.axis("off")
+    for a_, (kimlik, kucuk) in zip(ax.ravel(), kartlar):
+        a_.imshow(kucuk)
+        a_.set_title(kimlik, fontsize=10)
+    fig.tight_layout()
+    fig.savefig(DOCS / "dev_ucak_maske_kontrol.png", dpi=80)
+    plt.close(fig)
+    print("Yazildi: dev_ucak_maske_kontrol.png")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--maske" in sys.argv:
+        ucak_dev_maskeler()
+    elif "--kutular" in sys.argv:
+        ucak_dev_kutular()
+    else:
+        main()
