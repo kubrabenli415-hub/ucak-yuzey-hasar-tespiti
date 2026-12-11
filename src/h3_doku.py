@@ -21,7 +21,8 @@ import numpy as np
 from skimage.feature import graycomatrix, graycoprops, local_binary_pattern
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
-from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -239,16 +240,7 @@ def renk_ozellik(bgr):
 
 
 def siniflandir():
-    with open(H3 / "kirpinti_manifest.csv", newline="", encoding="utf-8-sig") as f:
-        satirlar = list(csv.DictReader(f))
-    X_d, X_r = [], []
-    for s in satirlar:
-        bgr = cv2.imread(str(H3 / "kirpinti" / s["dosya"]), cv2.IMREAD_COLOR)
-        X_d.append(doku_ozellik(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)))
-        X_r.append(renk_ozellik(bgr))
-    X_d, X_r = np.array(X_d), np.array(X_r)
-    y = np.array([s["sinif"] for s in satirlar])
-    g = np.array([int(s["grup"]) for s in satirlar])
+    X_d, X_r, y, g = el_ozellikleri()
     print(f"Kırpıntı: {len(y)} | grup: {len(set(g))} | özellik: doku {X_d.shape[1]}, renk {X_r.shape[1]}"
           f" | çoğunluk sınıfı doğruluğu: {max(Counter(y).values()) / len(y):.3f}")
 
@@ -305,10 +297,106 @@ def siniflandir():
     print("Yazıldı:", out)
     print("Yazıldı: docs/h3_karisiklik.png")
 
+def el_ozellikleri():
+    """Manifest sırasıyla: gri doku (46), renk (6), sınıf, grup."""
+    with open(H3 / "kirpinti_manifest.csv", newline="", encoding="utf-8-sig") as f:
+        satirlar = list(csv.DictReader(f))
+    X_d, X_r = [], []
+    for s in satirlar:
+        bgr = cv2.imread(str(H3 / "kirpinti" / s["dosya"]), cv2.IMREAD_COLOR)
+        X_d.append(doku_ozellik(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)))
+        X_r.append(renk_ozellik(bgr))
+    y = np.array([s["sinif"] for s in satirlar])
+    g = np.array([int(s["grup"]) for s in satirlar])
+    return np.array(X_d), np.array(X_r), y, g
+
+
+def cnn_ozellikleri():
+    """ImageNet ağırlıklı ResNet50, ince ayar yok: kırpıntı başına 2048 özellik (önbelleğe alınır)."""
+    import torch
+    import torchvision
+    with open(H3 / "kirpinti_manifest.csv", newline="", encoding="utf-8-sig") as f:
+        satirlar = list(csv.DictReader(f))
+    onbellek = H3 / "ozellik_cnn_resnet50.npy"
+    if onbellek.exists():
+        X = np.load(onbellek)
+        if len(X) == len(satirlar):
+            return X
+    model = torchvision.models.resnet50(weights=torchvision.models.ResNet50_Weights.IMAGENET1K_V2)
+    model.fc = torch.nn.Identity()
+    model.eval()
+    ort = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+    cikti = []
+    with torch.no_grad():
+        for i in range(0, len(satirlar), 32):
+            grup = []
+            for s in satirlar[i:i + 32]:
+                bgr = cv2.imread(str(H3 / "kirpinti" / s["dosya"]), cv2.IMREAD_COLOR)
+                grup.append(cv2.cvtColor(cv2.resize(bgr, (224, 224), interpolation=cv2.INTER_CUBIC),
+                                         cv2.COLOR_BGR2RGB))
+            x = torch.from_numpy(np.stack(grup)).permute(0, 3, 1, 2).float() / 255.0
+            cikti.append(model((x - ort) / std).numpy())
+            print(f"  CNN özellikleri: {min(i + 32, len(satirlar))}/{len(satirlar)}", end="\r")
+    X = np.concatenate(cikti)
+    np.save(onbellek, X)
+    print()
+    return X
+
+
+def cnn_karsilastir():
+    X_d, X_r, y, g = el_ozellikleri()
+    X_c = cnn_ozellikleri()
+    katlar = list(StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=0).split(X_d, y, g))
+    ic = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=0)
+
+    def svm_ic():
+        return GridSearchCV(make_pipeline(StandardScaler(), SVC(gamma="scale", class_weight="balanced")),
+                            {"svc__C": [1, 10, 100]}, cv=ic, scoring="f1_macro", n_jobs=-1)
+
+    def lojistik_ic():
+        return GridSearchCV(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced")),
+                            {"logisticregression__C": [0.001, 0.01, 0.1, 1]}, cv=ic, scoring="f1_macro", n_jobs=-1)
+
+    deneyler = [("gri doku (el yapımı)", X_d, svm_ic),
+                ("doku+renk (el yapımı)", np.hstack([X_d, X_r]), svm_ic),
+                ("CNN (ResNet50)", X_c, lojistik_ic),
+                ("CNN + doku+renk", np.hstack([X_c, X_d, X_r]), lojistik_ic)]
+    print(f"\n{'deney':<24}{'doğruluk':>9}{'makro F1':>10}{'± kat':>7}" + "".join(f"{s:>11}" for s in SINIF_SIRA))
+    sonuc, en_f1, en_tah, en_ad = [], -1, None, ""
+    for ad, X, uret in deneyler:
+        tah = np.empty(len(y), dtype=object)
+        kat_f1, secilen = [], []
+        for tr, te in katlar:
+            m = uret().fit(X[tr], y[tr], groups=g[tr])
+            tah[te] = m.predict(X[te])
+            secilen.append(list(m.best_params_.values())[0])
+            kat_f1.append(f1_score(y[te], tah[te].astype(str), labels=SINIF_SIRA, average="macro"))
+        tah = tah.astype(str)
+        sinif_f1 = f1_score(y, tah, labels=SINIF_SIRA, average=None)
+        dogruluk, makro = accuracy_score(y, tah), f1_score(y, tah, labels=SINIF_SIRA, average="macro")
+        print(f"{ad:<24}{dogruluk:>9.3f}{makro:>10.3f}{np.std(kat_f1):>7.3f}"
+              + "".join(f"{v:>11.3f}" for v in sinif_f1) + f"   (seçilen C: {secilen})")
+        sonuc.append({"deney": ad, "dogruluk": round(dogruluk, 4), "makro_f1": round(makro, 4),
+                      "makro_f1_kat_std": round(float(np.std(kat_f1)), 4),
+                      **{f"f1_{s}": round(float(v), 4) for s, v in zip(SINIF_SIRA, sinif_f1)}})
+        if makro > en_f1:
+            en_f1, en_tah, en_ad = makro, tah, ad
+    out = ROOT / "results" / "h3_sonuc_cnn.csv"
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(sonuc[0].keys()))
+        w.writeheader()
+        w.writerows(sonuc)
+    print(f"\nEn iyi (makro F1): {en_ad}\nKarışıklık matrisi (satır: gerçek, sütun: tahmin) {SINIF_SIRA}:")
+    print(confusion_matrix(y, en_tah, labels=SINIF_SIRA))
+    print("Yazıldı:", out)
+
 if __name__ == "__main__":
     if "--kirpinti" in sys.argv:
         kirpinti_cikar()
     elif "--siniflandir" in sys.argv:
         siniflandir()
+    elif "--cnn" in sys.argv:
+        cnn_karsilastir()
     else:
         print(__doc__)
