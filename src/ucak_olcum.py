@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import ridge_crack
-from metrics import degerlendir, toplu_ozet
+from metrics import degerlendir, toplu_ozet, bootstrap_ci
 from morph_crack import maske_yap
 from preprocess import preprocess, preprocess_mask
 from test_crack500 import SIGMALAR, ESIK, MIN_ALAN
@@ -177,34 +177,38 @@ def dev_olcum():
     print("Yazıldı:", DEV_ORNEK)
 
 
-def main():
-    with open(TEST / "test_manifest.csv", newline="", encoding="utf-8-sig") as f:
-        manifest = list(csv.DictReader(f))
-    print(f"Test seti: {len(manifest)} görüntü  |  hat: sigma {SIGMALAR}, eşik {ESIK}, min_alan {MIN_ALAN}\n")
+YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak}
 
-    satirlar, kayit = [], []
+
+def test_olc(tahmin_fn, manifest):
+    """Bir hattı test görüntülerinde ölçer: [(manifest satırı, gri, gt, tahmin, sonuç sözlüğü)]."""
+    kayit = []
     for m in manifest:
         img = cv2.imread(str(TEST / "images" / m["dosya"]), cv2.IMREAD_COLOR)
         maske = cv2.imread(str(TEST / "masks" / m["maske"]), cv2.IMREAD_GRAYSCALE)
         t0 = time.perf_counter()
-        gri, tah = tahmin_et(img)
+        gri, tah = tahmin_fn(img)
         sure = time.perf_counter() - t0
         gt = preprocess_mask((maske == 1).astype(np.uint8))
         s = degerlendir(tah, gt)
         s.update({"id": m["id"], "kaynak": m["kaynak"], "sinif": m["sinif"], "sure_sn": sure,
-                  "boyut": f"{img.shape[1]}x{img.shape[0]}",
-                  "tahmin_orani": float(tah.mean())})
-        satirlar.append(s)
+                  "boyut": f"{img.shape[1]}x{img.shape[0]}", "tahmin_orani": float(tah.mean())})
         kayit.append((m, gri, gt, tah, s))
+    return kayit
 
+
+def test_rapor(ad, satirlar):
     def sec(kaynak, sartlar):
         return [s for s in satirlar if s["kaynak"] == kaynak and sartlar(s)]
 
+    print(f"\n===== {ad} hat =====")
     print("1) Gerçek uçak, çatlaklı görüntüler")
     g = sec("gercek", lambda s: s["gercek_px"] > 0)
     if g:
         o = toplu_ozet(g)
-        print(f"   n={o['n']}   F1 {o['birlesik_f1']:.3f}   IoU {o['birlesik_iou']:.3f}   F1 tol {o['birlesik_f1_tol']:.3f}"
+        lo, hi = bootstrap_ci(g, "birlesik_f1_tol")
+        print(f"   n={o['n']}   F1 {o['birlesik_f1']:.3f}   IoU {o['birlesik_iou']:.3f}   "
+              f"F1 tol {o['birlesik_f1_tol']:.3f} (%95 GA {lo:.3f}-{hi:.3f})"
               f"   | görüntü ortalaması: F1 tol {o['ortalama_f1_tol']:.3f}")
         bulunamayan = sum(1 for s in g if s["tp"] == 0)
         print(f"   hiç çatlak pikseli bulunamayan görüntü: {bulunamayan} / {len(g)}")
@@ -216,6 +220,13 @@ def main():
             alarm = sum(1 for s in ss if s["tahmin_orani"] > YANLIS_ALARM_ORANI)
             ort = 100 * float(np.mean([s["tahmin_orani"] for s in ss]))
             print(f"   {sinif:9s}: {alarm} / {len(ss)} görüntüde yanlış alarm, ortalama tahmin alanı %{ort:.2f}")
+    gercek = [s for s in satirlar if s["kaynak"] == "gercek"]
+    var = [s for s in gercek if s["gercek_px"] > 0]
+    yok = [s for s in gercek if s["gercek_px"] == 0]
+    tp = sum(1 for s in var if s["tahmin_orani"] > YANLIS_ALARM_ORANI)
+    fp = sum(1 for s in yok if s["tahmin_orani"] > YANLIS_ALARM_ORANI)
+    print(f"   Görüntü düzeyi (çatlak var/yok): çatlaklı {tp}/{len(var)} yakalandı, "
+          f"çatlaksız {fp}/{len(yok)} yanlış alarm")
 
     print("\n3) Sentetik görüntüler (çatlak içerenler; gerçekten AYRI)")
     sy = sec("sentetik", lambda s: s["gercek_px"] > 0)
@@ -227,24 +238,42 @@ def main():
     print(f"\n4) İşlem süresi: ortalama {np.mean(sureler):.2f} sn, en uzun {np.max(sureler):.2f} sn / görüntü "
           f"(H4 hedefi < 2 sn)")
 
+
+def main():
+    with open(TEST / "test_manifest.csv", newline="", encoding="utf-8-sig") as f:
+        manifest = list(csv.DictReader(f))
+    print(f"Test seti: {len(manifest)} görüntü")
+    print(f"eski hat (Crack500'de ayarlı): sigma {SIGMALAR}, eşik {ESIK}, min_alan {MIN_ALAN}")
+    print(f"yeni hat (h2-ucak-donduruldu): sigma {UCAK_SIGMALAR}, p{UCAK_YUZDELIK}, "
+          f"min_alan {UCAK_MIN_ALAN}, yapısal {UCAK_YAPISAL}")
+
+    kayitlar = {ad: test_olc(fn, manifest) for ad, fn in YONTEMLER.items()}
+    for ad, kayit in kayitlar.items():
+        test_rapor(ad, [k[4] for k in kayit])
+
     CIKTI.parent.mkdir(exist_ok=True)
-    alanlar = ["id", "kaynak", "sinif", "boyut", "gercek_px", "tahmin_px", "tahmin_orani",
+    alanlar = ["hat", "id", "kaynak", "sinif", "boyut", "gercek_px", "tahmin_px", "tahmin_orani",
                "f1", "iou", "f1_tol", "kesinlik_tol", "duyarlilik_tol", "sure_sn"]
     with open(CIKTI, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=alanlar, extrasaction="ignore")
         w.writeheader()
-        for s in satirlar:
-            w.writerow({k: round(v, 5) if isinstance(v, float) else v for k, v in s.items()})
+        for ad, kayit in kayitlar.items():
+            for k in kayit:
+                satir = {"hat": ad, **k[4]}
+                w.writerow({kk: round(v, 5) if isinstance(v, float) else v for kk, v in satir.items()})
 
-    # örnek görseller: gerçek, ilk 5 çatlaklı + hasarsız + boya + korozyon
-    secim = [k for k in kayit if k[0]["kaynak"] == "gercek" and k[4]["gercek_px"] > 0][:5]
+    # örnek görseller: ilk 5 çatlaklı + hasarsız + boya + korozyon
+    cift = list(zip(kayitlar["eski"], kayitlar["yeni"]))
+    secim = [c for c in cift if c[0][0]["kaynak"] == "gercek" and c[0][4]["gercek_px"] > 0][:5]
     for sinif in ("hasarsiz", "boya", "korozyon"):
-        secim += [k for k in kayit if k[0]["kaynak"] == "gercek" and k[0]["sinif"] == sinif][:1]
-    fig, ax = plt.subplots(len(secim), 3, figsize=(9, 2.4 * len(secim)))
+        secim += [c for c in cift if c[0][0]["kaynak"] == "gercek" and c[0][0]["sinif"] == sinif][:1]
+    fig, ax = plt.subplots(len(secim), 4, figsize=(11, 2.4 * len(secim)))
     ax = np.atleast_2d(ax)
-    for r, (m, gri, gt, tah, s) in enumerate(secim):
+    for r, (e, y) in enumerate(secim):
+        m, gri, gt = e[0], e[1], e[2]
         for c, (im, bas) in enumerate([(gri, f"{m['id']} ({m['sinif']})"), (gt, "gerçek çatlak maskesi"),
-                                       (tah, f"tahmin (F1 tol {s['f1_tol']:.2f})")]):
+                                       (e[3], f"eski hat (F1 tol {e[4]['f1_tol']:.2f})"),
+                                       (y[3], f"yeni hat (F1 tol {y[4]['f1_tol']:.2f})")]):
             ax[r, c].imshow(im, cmap="gray")
             ax[r, c].set_title(bas, fontsize=7)
             ax[r, c].axis("off")

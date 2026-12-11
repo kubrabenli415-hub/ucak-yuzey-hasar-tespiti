@@ -111,3 +111,13 @@ def _sinama():
 
 if __name__ == "__main__":
     _sinama()
+
+    
+
+def bootstrap_ci(sonuclar, anahtar="birlesik_f1_tol", n=1000, seed=0):
+    """Görüntü düzeyinde bootstrap ile %95 güven aralığı (birleşik metrikler için)."""
+    import numpy as _np
+    rng = _np.random.default_rng(seed)
+    k = len(sonuclar)
+    degerler = [toplu_ozet([sonuclar[i] for i in rng.integers(0, k, k)])[anahtar] for _ in range(n)]
+    return float(_np.percentile(degerler, 2.5)), float(_np.percentile(degerler, 97.5))
