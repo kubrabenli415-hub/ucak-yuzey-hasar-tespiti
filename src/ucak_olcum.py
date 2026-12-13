@@ -34,6 +34,7 @@ from metrics import degerlendir, toplu_ozet, bootstrap_ci
 from morph_crack import maske_yap
 from preprocess import preprocess, preprocess_mask
 from test_crack500 import SIGMALAR, ESIK, MIN_ALAN
+import unet_crack
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = ROOT / "data" / "test"
@@ -90,6 +91,13 @@ def tahmin_et_ucak(img):
     y = ridge_crack.ridge_yaniti(gri, "koyu").astype(np.float16)
     ridge_crack.SIGMALAR = SIGMALAR
     return gri, varyant_tahmin(y, "p%d" % UCAK_YUZDELIK, UCAK_MIN_ALAN, UCAK_YAPISAL)
+
+def tahmin_et_unet(img):
+    """Crack500'de eğitilmiş U-Net, uçak için AYARSIZ (zero-shot). Girdi: klasik hatla aynı boyuta
+    (uzun kenar <= 640) küçültülmüş renkli görüntü; eşik 0.5 sabit."""
+    gri = preprocess(img)
+    kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
+    return gri, (unet_crack.tahmin(kucuk) > 0).astype(np.uint8)
 
 def dev_listesi():
     """Gerçek uçak ayar kümesi (Roboflow COCO'dan üretilmiş maskeler): [(ad, görüntü yolu, maske yolu)]."""
@@ -177,7 +185,7 @@ def dev_olcum():
     print("Yazıldı:", DEV_ORNEK)
 
 
-YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak}
+YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak, "unet": tahmin_et_unet}
 
 
 def test_olc(tahmin_fn, manifest):
@@ -247,6 +255,9 @@ def main():
     print(f"yeni hat (h2-ucak-donduruldu): sigma {UCAK_SIGMALAR}, p{UCAK_YUZDELIK}, "
           f"min_alan {UCAK_MIN_ALAN}, yapısal {UCAK_YAPISAL}")
 
+    print("U-Net (Crack500'de eğitilmiş, uçak için AYARSIZ): eşik 0.5, girdi uzun kenar <= 640")
+    unet_crack.yukle()   # model yükleme süresi görüntü başına süreye karışmasın
+
     kayitlar = {ad: test_olc(fn, manifest) for ad, fn in YONTEMLER.items()}
     for ad, kayit in kayitlar.items():
         test_rapor(ad, [k[4] for k in kayit])
@@ -263,17 +274,18 @@ def main():
                 w.writerow({kk: round(v, 5) if isinstance(v, float) else v for kk, v in satir.items()})
 
     # örnek görseller: ilk 5 çatlaklı + hasarsız + boya + korozyon
-    cift = list(zip(kayitlar["eski"], kayitlar["yeni"]))
-    secim = [c for c in cift if c[0][0]["kaynak"] == "gercek" and c[0][4]["gercek_px"] > 0][:5]
+    uclu = list(zip(kayitlar["eski"], kayitlar["yeni"], kayitlar["unet"]))
+    secim = [c for c in uclu if c[0][0]["kaynak"] == "gercek" and c[0][4]["gercek_px"] > 0][:5]
     for sinif in ("hasarsiz", "boya", "korozyon"):
-        secim += [c for c in cift if c[0][0]["kaynak"] == "gercek" and c[0][0]["sinif"] == sinif][:1]
-    fig, ax = plt.subplots(len(secim), 4, figsize=(11, 2.4 * len(secim)))
+        secim += [c for c in uclu if c[0][0]["kaynak"] == "gercek" and c[0][0]["sinif"] == sinif][:1]
+    fig, ax = plt.subplots(len(secim), 5, figsize=(13.5, 2.4 * len(secim)))
     ax = np.atleast_2d(ax)
-    for r, (e, y) in enumerate(secim):
+    for r, (e, y, u) in enumerate(secim):
         m, gri, gt = e[0], e[1], e[2]
         for c, (im, bas) in enumerate([(gri, f"{m['id']} ({m['sinif']})"), (gt, "gerçek çatlak maskesi"),
                                        (e[3], f"eski hat (F1 tol {e[4]['f1_tol']:.2f})"),
-                                       (y[3], f"yeni hat (F1 tol {y[4]['f1_tol']:.2f})")]):
+                                       (y[3], f"yeni hat (F1 tol {y[4]['f1_tol']:.2f})"),
+                                       (u[3], f"U-Net (F1 tol {u[4]['f1_tol']:.2f})")]):
             ax[r, c].imshow(im, cmap="gray")
             ax[r, c].set_title(bas, fontsize=7)
             ax[r, c].axis("off")
