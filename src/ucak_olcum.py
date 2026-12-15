@@ -99,6 +99,31 @@ def tahmin_et_unet(img):
     kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
     return gri, (unet_crack.tahmin(kucuk) > 0).astype(np.uint8)
 
+
+def tahmin_et_unet_ft(img):
+    """Uçak ayar kümesinde ince ayarlanmış U-Net (models/unet_ucak_ft.pt); eşik 0.5 sabit."""
+    gri = preprocess(img)
+    kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
+    return gri, (unet_crack.tahmin(kucuk, agirlik=unet_crack.FT_AGIRLIK) > 0).astype(np.uint8)
+
+def ft_hazirla():
+    """U-Net ince ayarı için ayar kümesini (14 görüntü) test hattıyla AYNI boyutta (uzun kenar <= 640)
+    data/ucak_ft/{images,masks} içine PNG olarak yazar. Test görüntüsüne dokunmaz."""
+    hedef = ROOT / "data" / "ucak_ft"
+    (hedef / "images").mkdir(parents=True, exist_ok=True)
+    (hedef / "masks").mkdir(parents=True, exist_ok=True)
+    for ad, yol, maske_yolu in dev_listesi():
+        img = cv2.imread(str(yol), cv2.IMREAD_COLOR)
+        m = (cv2.imread(str(maske_yolu), cv2.IMREAD_GRAYSCALE) > 0).astype(np.uint8)
+        gri = preprocess(img)
+        kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
+        gt = (preprocess_mask(m) > 0).astype(np.uint8)
+        assert gt.shape == kucuk.shape[:2], (ad, gt.shape, kucuk.shape)
+        cv2.imwrite(str(hedef / "images" / f"{ad}.png"), kucuk)
+        cv2.imwrite(str(hedef / "masks" / f"{ad}.png"), gt * 255)
+        print(f"{ad}: {kucuk.shape[1]}x{kucuk.shape[0]}, çatlak pikseli {int(gt.sum())}")
+    print("Yazıldı:", hedef)
+
 def dev_listesi():
     """Gerçek uçak ayar kümesi (Roboflow COCO'dan üretilmiş maskeler): [(ad, görüntü yolu, maske yolu)]."""
     d = json.loads((DEV / "train" / "_annotations.coco.json").read_text(encoding="utf-8"))
@@ -185,7 +210,7 @@ def dev_olcum():
     print("Yazıldı:", DEV_ORNEK)
 
 
-YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak, "unet": tahmin_et_unet}
+YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak, "unet": tahmin_et_unet, "unet_ft": tahmin_et_unet_ft}
 
 
 def test_olc(tahmin_fn, manifest):
@@ -257,6 +282,7 @@ def main():
 
     print("U-Net (Crack500'de eğitilmiş, uçak için AYARSIZ): eşik 0.5, girdi uzun kenar <= 640")
     unet_crack.yukle()   # model yükleme süresi görüntü başına süreye karışmasın
+    unet_crack.yukle(unet_crack.FT_AGIRLIK)
 
     kayitlar = {ad: test_olc(fn, manifest) for ad, fn in YONTEMLER.items()}
     for ad, kayit in kayitlar.items():
@@ -274,18 +300,19 @@ def main():
                 w.writerow({kk: round(v, 5) if isinstance(v, float) else v for kk, v in satir.items()})
 
     # örnek görseller: ilk 5 çatlaklı + hasarsız + boya + korozyon
-    uclu = list(zip(kayitlar["eski"], kayitlar["yeni"], kayitlar["unet"]))
+        uclu = list(zip(kayitlar["eski"], kayitlar["yeni"], kayitlar["unet"], kayitlar["unet_ft"]))
     secim = [c for c in uclu if c[0][0]["kaynak"] == "gercek" and c[0][4]["gercek_px"] > 0][:5]
     for sinif in ("hasarsiz", "boya", "korozyon"):
         secim += [c for c in uclu if c[0][0]["kaynak"] == "gercek" and c[0][0]["sinif"] == sinif][:1]
-    fig, ax = plt.subplots(len(secim), 5, figsize=(13.5, 2.4 * len(secim)))
+        fig, ax = plt.subplots(len(secim), 6, figsize=(16, 2.4 * len(secim)))
     ax = np.atleast_2d(ax)
-    for r, (e, y, u) in enumerate(secim):
+    for r, (e, y, u, f) in enumerate(secim):
         m, gri, gt = e[0], e[1], e[2]
         for c, (im, bas) in enumerate([(gri, f"{m['id']} ({m['sinif']})"), (gt, "gerçek çatlak maskesi"),
                                        (e[3], f"eski hat (F1 tol {e[4]['f1_tol']:.2f})"),
                                        (y[3], f"yeni hat (F1 tol {y[4]['f1_tol']:.2f})"),
-                                       (u[3], f"U-Net (F1 tol {u[4]['f1_tol']:.2f})")]):
+                                       (u[3], f"U-Net (F1 tol {u[4]['f1_tol']:.2f})"),
+                                       (f[3], f"U-Net ince ayar (F1 tol {f[4]['f1_tol']:.2f})")]):
             ax[r, c].imshow(im, cmap="gray")
             ax[r, c].set_title(bas, fontsize=7)
             ax[r, c].axis("off")
@@ -299,5 +326,7 @@ def main():
 if __name__ == "__main__":
     if "--dev" in sys.argv:
         dev_olcum()
+    elif "--ft-hazirla" in sys.argv:
+        ft_hazirla()
     else:
         main()
