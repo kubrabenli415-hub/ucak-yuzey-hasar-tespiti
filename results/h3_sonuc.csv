@@ -1,0 +1,5 @@
+﻿ozellikler,model,dogruluk,makro_f1,makro_f1_kat_std,f1_crack,f1_corrosion,f1_paint-off,f1_healthy
+doku (gri GLCM+LBP),SVM,0.6808,0.671,0.0253,0.708,0.6303,0.5764,0.7696
+doku (gri GLCM+LBP),RF,0.6542,0.6147,0.024,0.7121,0.5268,0.4841,0.7357
+doku+renk,SVM,0.741,0.7235,0.0255,0.7856,0.7249,0.6174,0.7662
+doku+renk,RF,0.7242,0.689,0.0242,0.7764,0.6552,0.5637,0.7607

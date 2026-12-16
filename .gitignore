@@ -25,4 +25,5 @@ Thumbs.db
 .vscode/
 .idea/
 !results/h2_*.csv
+!results/h3_*.csv
 models/*.pt
