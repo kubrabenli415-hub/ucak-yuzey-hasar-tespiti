@@ -169,19 +169,25 @@ def main():
         print("Yazıldı: dev_sizinti.png")
 
 
-def ucak_dev_maskeler():
-    """Roboflow COCO poligonlarından ayar kümesi maskeleri üretir + kontrol sayfası."""
-    import numpy as np
-    klasor = ROOT / "data" / "dev_ucak_coco"
+def ucak_dev_maskeler(klasor=None, onek=None, kontrol="dev_ucak_maske_kontrol.png"):
+    """Roboflow COCO poligonlarindan maske uretir + kontrol sayfasi.
+    Varsayilan: ayar kumesi (data/dev_ucak_coco). --maske-yeni: data/yeni_ucak_coco, yalniz `yeni_` goruntuleri."""
+    import math
+    klasor = klasor or ROOT / "data" / "dev_ucak_coco"
     with open(klasor / "train" / "_annotations.coco.json", encoding="utf-8") as f:
         coco = json.load(f)
-    print("Siniflar:", {c["id"]: c["name"] for c in coco["categories"]})
+    siniflar = {c["id"]: c["name"] for c in coco["categories"]}
+    print("Siniflar:", siniflar)
+    crack_idler = {i for i, ad in siniflar.items() if ad == "crack"}
     gruplar = {}
     for a in coco["annotations"]:
-        gruplar.setdefault(a["image_id"], []).append(a)
+        if a["category_id"] in crack_idler:
+            gruplar.setdefault(a["image_id"], []).append(a)
     (klasor / "masks").mkdir(exist_ok=True)
     kartlar, oranlar = [], []
     for im in coco["images"]:
+        if onek and not im["file_name"].startswith(onek):
+            continue
         img = cv2.imread(str(klasor / "train" / im["file_name"]))
         h, w = img.shape[:2]
         sx, sy = w / im["width"], h / im["height"]
@@ -206,21 +212,75 @@ def ucak_dev_maskeler():
         kartlar.append((kimlik, kucuk))
     print("Goruntu: %d | ortalama maske orani: %.5f | min %.5f | max %.5f" % (
         len(oranlar), np.mean(oranlar), min(oranlar), max(oranlar)))
-    fig, ax = plt.subplots(4, 4, figsize=(16, 16))
+    sut = 4 if len(kartlar) <= 16 else 5
+    sat = math.ceil(len(kartlar) / sut)
+    fig, ax = plt.subplots(sat, sut, figsize=(4 * sut, 4 * sat))
+    ax = np.atleast_2d(ax)
     for a_ in ax.ravel():
         a_.axis("off")
     for a_, (kimlik, kucuk) in zip(ax.ravel(), kartlar):
         a_.imshow(kucuk)
         a_.set_title(kimlik, fontsize=10)
     fig.tight_layout()
-    fig.savefig(DOCS / "dev_ucak_maske_kontrol.png", dpi=80)
+    fig.savefig(DOCS / kontrol, dpi=80)
     plt.close(fig)
-    print("Yazildi: dev_ucak_maske_kontrol.png")
+    print("Yazildi:", kontrol)
 
+def yeni_sizinti():
+    """data/yeni_ucak_coco icindeki `yeni_` goruntuleri: test (40 gercek), hasarsiz taban ve dev ile dHash karsilastirmasi.
+    Ayrica yeni goruntulerin kendi aralarindaki yakin ciftleri (ayni sahne adaylari) listeler."""
+    klasor = ROOT / "data" / "yeni_ucak_coco" / "train"
+    ad_kisa = lambda p: p.name.split("_jpg")[0]
+    ref = []
+    with open(TEST_MAN, newline="", encoding="utf-8-sig") as f:
+        for m in csv.DictReader(f):
+            if m["kaynak"] == "gercek":
+                ref.append(("test:" + m["id"], TEST_IMG / m["dosya"]))
+    if CLEAN.exists():
+        ref += [("taban:" + p.name[:20], p) for p in sorted(CLEAN.glob("*.jpg"))]
+    ref += [("dev:" + ad_kisa(p), p) for p in sorted(klasor.glob("dev_*.jpg"))]
+    ref_h = [(ad, dhash(cv2.imread(str(yol)))) for ad, yol in ref if cv2.imread(str(yol)) is not None]
+    yeni = [(ad_kisa(p), dhash(cv2.imread(str(p)))) for p in sorted(klasor.glob("yeni_*.jpg"))]
+    print(f"{len(yeni)} yeni goruntu x {len(ref_h)} referans (test, taban, dev)")
+    print(f"\nHer yeni goruntunun en yakin referansi (Hamming <= {ESIK_HAMMING}: ayni fotograf sayilir):")
+    yakin = []
+    yol_yeni = {ad_kisa(p): p for p in klasor.glob("yeni_*.jpg")}
+    yol_ref = dict(ref)
+    sorun = 0
+    for ad, h in yeni:
+        d, rad = min((int((h != rh).sum()), rad) for rad, rh in ref_h)
+        isaret = "  <-- AYNI FOTOGRAF OLABILIR" if d <= ESIK_HAMMING else ""
+        sorun += d <= ESIK_HAMMING
+        if d <= 16:
+            yakin.append((d, ad, rad))
+        print(f"  {ad}: mesafe {d:2d}  ~ {rad}{isaret}")
+    print(f"Esigin altinda: {sorun}")
+    if yakin:
+        yakin.sort()
+        fig, ax = plt.subplots(len(yakin), 2, figsize=(7, 3.4 * len(yakin)))
+        ax = np.atleast_2d(ax)
+        for r, (d, ad, rad) in enumerate(yakin):
+            for c, (yol, bas) in enumerate([(yol_yeni[ad], ad), (yol_ref[rad], rad)]):
+                ax[r, c].imshow(cv2.cvtColor(cv2.imread(str(yol)), cv2.COLOR_BGR2RGB))
+                ax[r, c].set_title(f"{bas} (d={d})", fontsize=8)
+                ax[r, c].axis("off")
+        fig.tight_layout()
+        fig.savefig(DOCS / "yeni_sizinti.png", dpi=60)
+        print("Yazildi: yeni_sizinti.png")
+    print("\nYeni goruntuler arasi yakin ciftler (mesafe <= 20):")
+    for i in range(len(yeni)):
+        for j in range(i + 1, len(yeni)):
+            d = int((yeni[i][1] != yeni[j][1]).sum())
+            if d <= 20:
+                print(f"  {yeni[i][0]} ~ {yeni[j][0]}: {d}")
 
 if __name__ == "__main__":
     import sys
-    if "--maske" in sys.argv:
+    if "--maske-yeni" in sys.argv:
+        ucak_dev_maskeler(ROOT / "data" / "yeni_ucak_coco", "yeni_", "yeni_ucak_maske_kontrol.png")
+    elif "--sizinti-yeni" in sys.argv:
+        yeni_sizinti()
+    elif "--maske" in sys.argv:
         ucak_dev_maskeler()
     elif "--kutular" in sys.argv:
         ucak_dev_kutular()
