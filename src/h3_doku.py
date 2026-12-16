@@ -202,6 +202,56 @@ def kirpinti_cikar():
         print(f"  {sinif:10s}: {len({s['grup'] for s in satirlar if s['sinif'] == sinif})} farklı grup")
     kontrol_sayfalari(satirlar)
 
+def etiket_adayi_sec(n=60, min_kenar=800):
+    """Yeni piksel etiketlemesi için çatlak içeren Roboflow fotoğraflarını seçer.
+    Test ve mevcut ayar kümesiyle benzerlik grubunu paylaşanlar elenir (sızıntı önleme); her gruptan
+    en yüksek çözünürlüklü tek fotoğraf alınır; kalanlar rastgele (tohum 0) örneklenir.
+    Çıktı: data/etiket_adayi/yeni_###.jpg ve docs/etiket_adayi.csv"""
+    adaylar = {}
+    for ad, yol, kutular, ds in fotograflari_topla():
+        if any(SINIFLAR.get(k[0]) == "crack" for k in kutular):
+            adaylar[f"{ds}/{ad}"] = yol
+    hashler, boyut = {}, {}
+    for anahtar, yol in adaylar.items():
+        img = cv2.imread(str(yol), cv2.IMREAD_COLOR)
+        if img is not None:
+            hashler[anahtar] = dhash(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+            boyut[anahtar] = max(img.shape[:2])
+    referans = []
+    for klasor in (ROOT / "data" / "test" / "images", ROOT / "data" / "dev_ucak_coco" / "train"):
+        for yol in sorted(klasor.glob("*")):
+            img = cv2.imread(str(yol), cv2.IMREAD_COLOR) if yol.suffix.lower() in (".jpg", ".jpeg", ".png") else None
+            if img is not None:
+                anahtar = f"referans/{klasor.parent.name}/{yol.stem}"
+                hashler[anahtar] = dhash(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+                referans.append(anahtar)
+    grup = gruplari_bul(hashler)
+    yasak = {grup[a] for a in referans}
+    elenen = [a for a in hashler if a in adaylar and grup[a] in yasak]
+    uygun = {}
+    for a in hashler:
+        if a in adaylar and grup[a] not in yasak:
+            uygun.setdefault(grup[a], []).append(a)
+    secilen = [max(v, key=lambda a: boyut[a]) for v in uygun.values()]
+    yuksek = sorted(a for a in secilen if boyut[a] >= min_kenar)
+    print(f"Çatlaklı Roboflow fotoğrafı: {len(adaylar)} | test/ayar kümesiyle aynı grupta (elendi): {len(elenen)}"
+          f" | benzersiz uygun grup: {len(secilen)} | çözünürlüğü >= {min_kenar} px: {len(yuksek)}")
+    random.seed(0)
+    random.shuffle(yuksek)
+    yuksek = yuksek[:n]
+    hedef = ROOT / "data" / "etiket_adayi"
+    hedef.mkdir(parents=True, exist_ok=True)
+    satirlar = []
+    for i, a in enumerate(yuksek, 1):
+        img = cv2.imread(str(adaylar[a]), cv2.IMREAD_COLOR)
+        kimlik = f"yeni_{i:03d}"
+        cv2.imwrite(str(hedef / f"{kimlik}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        satirlar.append({"id": kimlik, "kaynak": a, "genislik": img.shape[1], "yukseklik": img.shape[0]})
+    with open(DOCS / "etiket_adayi.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=["id", "kaynak", "genislik", "yukseklik"])
+        w.writeheader()
+        w.writerows(satirlar)
+    print(f"Yazıldı: {hedef} ({len(satirlar)} görüntü), docs/etiket_adayi.csv")
 
 def kontrol_sayfalari(satirlar):
     for sinif in sorted({s["sinif"] for s in satirlar}):
@@ -343,6 +393,19 @@ def cnn_ozellikleri():
     print()
     return X
 
+def grup_bootstrap_ci(y, tah, g, n=1000, seed=0, hedef=0.85):
+    """Aynı fotoğraf grubundaki kırpıntılar birlikte örneklenir (grup bazlı bootstrap).
+    Döndürür: (doğruluk %95 GA), (makro F1 %95 GA), doğruluğun >= hedef olduğu örnekleme oranı."""
+    rng = np.random.default_rng(seed)
+    gruplar = np.unique(g)
+    idx = {k: np.nonzero(g == k)[0] for k in gruplar}
+    acc, mf1 = [], []
+    for _ in range(n):
+        sec = np.concatenate([idx[k] for k in rng.choice(gruplar, len(gruplar))])
+        acc.append(accuracy_score(y[sec], tah[sec]))
+        mf1.append(f1_score(y[sec], tah[sec], labels=SINIF_SIRA, average="macro"))
+    return (np.percentile(acc, [2.5, 97.5]), np.percentile(mf1, [2.5, 97.5]),
+            float(np.mean(np.array(acc) >= hedef)))
 
 def cnn_karsilastir():
     X_d, X_r, y, g = el_ozellikleri()
@@ -377,8 +440,13 @@ def cnn_karsilastir():
         dogruluk, makro = accuracy_score(y, tah), f1_score(y, tah, labels=SINIF_SIRA, average="macro")
         print(f"{ad:<24}{dogruluk:>9.3f}{makro:>10.3f}{np.std(kat_f1):>7.3f}"
               + "".join(f"{v:>11.3f}" for v in sinif_f1) + f"   (seçilen C: {secilen})")
+        (a_alt, a_ust), (f_alt, f_ust), p85 = grup_bootstrap_ci(y, tah, g)
+        print(f"{'':<24}%95 GA: doğruluk {a_alt:.3f}-{a_ust:.3f} | makro F1 {f_alt:.3f}-{f_ust:.3f}"
+              f" | doğruluk >= 0.85 olan örnekleme oranı %{100 * p85:.0f}")
         sonuc.append({"deney": ad, "dogruluk": round(dogruluk, 4), "makro_f1": round(makro, 4),
                       "makro_f1_kat_std": round(float(np.std(kat_f1)), 4),
+                      "dogruluk_ga_alt": round(float(a_alt), 4), "dogruluk_ga_ust": round(float(a_ust), 4),
+                      "makro_f1_ga_alt": round(float(f_alt), 4), "makro_f1_ga_ust": round(float(f_ust), 4),
                       **{f"f1_{s}": round(float(v), 4) for s, v in zip(SINIF_SIRA, sinif_f1)}})
         if makro > en_f1:
             en_f1, en_tah, en_ad = makro, tah, ad
@@ -398,5 +466,7 @@ if __name__ == "__main__":
         siniflandir()
     elif "--cnn" in sys.argv:
         cnn_karsilastir()
+    elif "--etiket-adayi" in sys.argv:
+        etiket_adayi_sec()
     else:
         print(__doc__)
