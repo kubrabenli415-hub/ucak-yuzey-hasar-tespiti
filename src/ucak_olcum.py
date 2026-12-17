@@ -42,7 +42,14 @@ CIKTI = ROOT / "results" / "h2_ucak_olcum.csv"
 ORNEK = ROOT / "docs" / "h2_ucak_ornek.png"
 YANLIS_ALARM_ORANI = 0.001
 DEV = ROOT / "data" / "dev_ucak_coco"      # Roboflow COCO + masks/ (dev_incele.py --maske)
-DEV_DISI = {"dev_033", "dev_036"}          # 033: panel derzi (çatlak değil), 036: 225x300 çok düşük çözünürlük
+DEV_DISI = {"dev_033", "dev_036"} 
+YENI = ROOT / "data" / "yeni_ucak_coco"     # Roboflow COCO + masks/ (dev_incele.py --maske-yeni)
+SAHNE_GRUPLARI = {                          # aynı sahnenin görüntüleri aynı gruba (dHash açı farkını yakalamıyor, elle)
+    "yeni_025": "siyah_kaplama", "yeni_048": "siyah_kaplama", "yeni_050": "siyah_kaplama",
+    "yeni_036": "yirtik_kenar", "yeni_059": "yirtik_kenar",
+    "yeni_014": "pembe_boya", "yeni_026": "pembe_boya",
+    "yeni_006": "gumus_panel", "yeni_049": "gumus_panel",
+}         # 033: panel derzi (çatlak değil), 036: 225x300 çok düşük çözünürlük
 DEV_CIKTI = ROOT / "results" / "h2_ucak_dev.csv"
 DEV_ORNEK = ROOT / "docs" / "h2_ucak_dev_ornek.png"
 DEV_TOL = 2                      # Crack500 ile aynı tolerans (poligonlar çatlağı ince izliyor)
@@ -106,13 +113,34 @@ def tahmin_et_unet_ft(img):
     kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
     return gri, (unet_crack.tahmin(kucuk, agirlik=unet_crack.FT_AGIRLIK) > 0).astype(np.uint8)
 
-def ft_hazirla():
-    """U-Net ince ayarı için ayar kümesini (14 görüntü) test hattıyla AYNI boyutta (uzun kenar <= 640)
-    data/ucak_ft/{images,masks} içine PNG olarak yazar. Test görüntüsüne dokunmaz."""
-    hedef = ROOT / "data" / "ucak_ft"
+def dev_listesi(yeni=False):
+    """Gerçek uçak ayar kümesi (Roboflow COCO'dan üretilmiş maskeler): [(ad, görüntü yolu, maske yolu)].
+    yeni=True: ek olarak data/yeni_ucak_coco içindeki `yeni_` görüntüleri (20)."""
+    d = json.loads((DEV / "train" / "_annotations.coco.json").read_text(encoding="utf-8"))
+    liste = []
+    for im in d["images"]:
+        ad = im["file_name"].split("_jpg")[0]
+        if ad not in DEV_DISI:
+            liste.append((ad, DEV / "train" / im["file_name"], DEV / "masks" / (ad + ".png")))
+    if yeni:
+        d2 = json.loads((YENI / "train" / "_annotations.coco.json").read_text(encoding="utf-8"))
+        for im in d2["images"]:
+            ad = im["file_name"].split("_jpg")[0]
+            if ad.startswith("yeni_"):
+                liste.append((ad, YENI / "train" / im["file_name"], YENI / "masks" / (ad + ".png")))
+    return sorted(liste, key=lambda t: t[0])
+
+
+def ft_hazirla(yeni=False):
+    """U-Net ince ayarı için ayar kümesini test hattıyla AYNI boyutta (uzun kenar <= 640)
+    PNG olarak yazar. yeni=False: data/ucak_ft (14 görüntü, mevcut model bununla eğitildi, değişmez).
+    yeni=True: data/ucak_ft34 (14 + 20 yeni) + sahne gruplari (gruplar.csv). Test görüntüsüne dokunmaz."""
+    import csv
+    hedef = ROOT / "data" / ("ucak_ft34" if yeni else "ucak_ft")
     (hedef / "images").mkdir(parents=True, exist_ok=True)
     (hedef / "masks").mkdir(parents=True, exist_ok=True)
-    for ad, yol, maske_yolu in dev_listesi():
+    gruplar = []
+    for ad, yol, maske_yolu in dev_listesi(yeni):
         img = cv2.imread(str(yol), cv2.IMREAD_COLOR)
         m = (cv2.imread(str(maske_yolu), cv2.IMREAD_GRAYSCALE) > 0).astype(np.uint8)
         gri = preprocess(img)
@@ -121,19 +149,16 @@ def ft_hazirla():
         assert gt.shape == kucuk.shape[:2], (ad, gt.shape, kucuk.shape)
         cv2.imwrite(str(hedef / "images" / f"{ad}.png"), kucuk)
         cv2.imwrite(str(hedef / "masks" / f"{ad}.png"), gt * 255)
-        print(f"{ad}: {kucuk.shape[1]}x{kucuk.shape[0]}, çatlak pikseli {int(gt.sum())}")
+        beklenen = max(m.sum() * (kucuk.shape[1] / img.shape[1]) * (kucuk.shape[0] / img.shape[0]), 1)
+        print(f"{ad}: {kucuk.shape[1]}x{kucuk.shape[0]}, çatlak pikseli {int(gt.sum())}, "
+              f"alan korunumu {gt.sum() / beklenen:.2f}")
+        gruplar.append((ad, SAHNE_GRUPLARI.get(ad, ad)))
+    if yeni:
+        with open(hedef / "gruplar.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["ad", "grup"])
+            w.writerows(gruplar)
     print("Yazıldı:", hedef)
-
-def dev_listesi():
-    """Gerçek uçak ayar kümesi (Roboflow COCO'dan üretilmiş maskeler): [(ad, görüntü yolu, maske yolu)]."""
-    d = json.loads((DEV / "train" / "_annotations.coco.json").read_text(encoding="utf-8"))
-    liste = []
-    for im in d["images"]:
-        ad = im["file_name"].split("_jpg")[0]
-        if ad not in DEV_DISI:
-            liste.append((ad, DEV / "train" / im["file_name"], DEV / "masks" / (ad + ".png")))
-    return sorted(liste, key=lambda t: t[0])
-
 
 def dev_olcum():
     liste = dev_listesi()
@@ -322,11 +347,60 @@ def main():
     print("\nYazıldı:", CIKTI)
     print("Yazıldı:", ORNEK)
 
+def cv_olc(ad="buyut1_ep0"):
+    """Sahne-grubu çapraz doğrulama tahminlerini (results/cv/<ad>) 34 görüntülük ayar havuzunda puanlar.
+    Her görüntü, kendi sahnesini görmemiş bir modelle tahmin edilmiştir (unet_crack.py --cv). Test kümesine dokunmaz."""
+    import csv
+    from metrics import degerlendir, toplu_ozet
+    kl = ROOT / "results" / "cv" / ad
+    ft = ROOT / "data" / "ucak_ft34"
+    with open(ft / "gruplar.csv", newline="", encoding="utf-8") as f:
+        grup = {s["ad"]: s["grup"] for s in csv.DictReader(f)}
+    sonuc = {}
+    for a in sorted(grup):
+        gt = cv2.imread(str(ft / "masks" / f"{a}.png"), cv2.IMREAD_GRAYSCALE)
+        tah = cv2.imread(str(kl / f"{a}_maske.png"), cv2.IMREAD_GRAYSCALE)
+        sonuc[a] = degerlendir(tah, gt)
+
+    def yaz(adlar, baslik):
+        o = toplu_ozet([sonuc[a] for a in adlar])
+        print(f"{baslik:8s} n={o['n']:2d}  F1 {o['birlesik_f1']:.3f}  IoU {o['birlesik_iou']:.3f}  "
+              f"F1 tol {o['birlesik_f1_tol']:.3f}  (görüntü ort. F1 tol {o['ortalama_f1_tol']:.3f})")
+
+    print(f"Çapraz doğrulama: {ad}")
+    yaz(sorted(sonuc), "tümü")
+    yaz([a for a in sorted(sonuc) if a.startswith("dev_")], "dev_")
+    yaz([a for a in sorted(sonuc) if a.startswith("yeni_")], "yeni_")
+    gruplar = sorted(set(grup.values()))
+    uyeler = {g: [a for a in grup if grup[a] == g] for g in gruplar}
+    rng = np.random.default_rng(0)
+    f1s, f1ts = [], []
+    for _ in range(1000):                       # sahne grubu düzeyinde bootstrap
+        sec = rng.integers(0, len(gruplar), len(gruplar))
+        o = toplu_ozet([sonuc[a] for i in sec for a in uyeler[gruplar[i]]])
+        f1s.append(o["birlesik_f1"])
+        f1ts.append(o["birlesik_f1_tol"])
+    a1, a2 = np.percentile(f1s, [2.5, 97.5])
+    b1, b2 = np.percentile(f1ts, [2.5, 97.5])
+    print(f"%95 GA (grup bootstrap): F1 {a1:.3f}–{a2:.3f} | F1 tol {b1:.3f}–{b2:.3f}")
+    yol = ROOT / "results" / f"h2_cv_{ad}.csv"
+    with open(yol, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["ad", "grup", "f1", "iou", "f1_tol", "tahmin_px", "gercek_px"])
+        for a in sorted(sonuc):
+            s = sonuc[a]
+            w.writerow([a, grup[a], f"{s['f1']:.4f}", f"{s['iou']:.4f}", f"{s['f1_tol']:.4f}",
+                        s["tahmin_px"], s["gercek_px"]])
+    print("Yazıldı:", yol.name)
 
 if __name__ == "__main__":
     if "--dev" in sys.argv:
         dev_olcum()
     elif "--ft-hazirla" in sys.argv:
         ft_hazirla()
+    elif "--ft-hazirla-34" in sys.argv:
+        ft_hazirla(yeni=True)
+    elif "--cv-olc" in sys.argv:
+        cv_olc(sys.argv[sys.argv.index("--cv-olc") + 1])
     else:
         main()
