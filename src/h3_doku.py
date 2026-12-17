@@ -459,6 +459,45 @@ def cnn_karsilastir():
     print(confusion_matrix(y, en_tah, labels=SINIF_SIRA))
     print("Yazıldı:", out)
 
+H3_MODEL = ROOT / "models" / "h3_resnet50_lojistik.joblib"
+_cnn_onbellek = {}
+
+
+def son_model_kaydet():
+    """H3 son modeli: ResNet50 özellikleri + lojistik regresyon (cnn_karsilastir ile aynı iç CV ızgarası),
+    TÜM kırpıntılarla eğitilip kaydedilir. Başarı ölçümü yine cnn_karsilastir'daki gruplu CV sayılarıdır."""
+    import joblib
+    _, _, y, g = el_ozellikleri()
+    X = cnn_ozellikleri()
+    ic = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=0)
+    m = GridSearchCV(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced")),
+                     {"logisticregression__C": [0.001, 0.01, 0.1, 1]}, cv=ic, scoring="f1_macro", n_jobs=-1)
+    m.fit(X, y, groups=g)
+    H3_MODEL.parent.mkdir(exist_ok=True)
+    joblib.dump(m.best_estimator_, H3_MODEL)
+    print("seçilen C:", m.best_params_, "| sınıflar:", list(m.best_estimator_.classes_), "| Yazıldı:", H3_MODEL)
+
+
+def kirpinti_tahmin(bgr_listesi):
+    """128x128 BGR kırpıntı listesi -> (sınıf adları, olasılıklar). cnn_ozellikleri ile aynı ön işleme."""
+    import joblib
+    import torch
+    import torchvision
+    if not _cnn_onbellek:
+        m = torchvision.models.resnet50(weights=torchvision.models.ResNet50_Weights.IMAGENET1K_V2)
+        m.fc = torch.nn.Identity()
+        m.eval()
+        _cnn_onbellek["cnn"], _cnn_onbellek["lr"] = m, joblib.load(H3_MODEL)
+    ort = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+    x = np.stack([cv2.cvtColor(cv2.resize(b, (224, 224), interpolation=cv2.INTER_CUBIC), cv2.COLOR_BGR2RGB)
+                  for b in bgr_listesi])
+    x = torch.from_numpy(x).permute(0, 3, 1, 2).float() / 255.0
+    with torch.no_grad():
+        f = _cnn_onbellek["cnn"]((x - ort) / std).numpy()
+    lr = _cnn_onbellek["lr"]
+    return lr.classes_, lr.predict_proba(f)
+
 if __name__ == "__main__":
     if "--kirpinti" in sys.argv:
         kirpinti_cikar()
@@ -468,5 +507,7 @@ if __name__ == "__main__":
         cnn_karsilastir()
     elif "--etiket-adayi" in sys.argv:
         etiket_adayi_sec()
+    elif "--son-model" in sys.argv:
+        son_model_kaydet() 
     else:
         print(__doc__)
