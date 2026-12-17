@@ -355,10 +355,11 @@ def main():
     print("\nYazıldı:", CIKTI)
     print("Yazıldı:", ORNEK)
 
-def cv_olc(ad="buyut1_ep0"):
+def cv_olc(ad="buyut1_ep0", birlestir="unet"):
     """Sahne-grubu çapraz doğrulama tahminlerini (results/cv/<ad>) 34 görüntülük ayar havuzunda puanlar.
     Her görüntü, kendi sahnesini görmemiş bir modelle tahmin edilmiştir (unet_crack.py --cv). Test kümesine dokunmaz."""
     import csv
+    etiket = ad if birlestir == "unet" else f"{ad}_{birlestir}"
     from metrics import degerlendir, toplu_ozet
     kl = ROOT / "results" / "cv" / ad
     ft = ROOT / "data" / "ucak_ft34"
@@ -368,6 +369,14 @@ def cv_olc(ad="buyut1_ep0"):
     for a in sorted(grup):
         gt = cv2.imread(str(ft / "masks" / f"{a}.png"), cv2.IMREAD_GRAYSCALE)
         tah = cv2.imread(str(kl / f"{a}_maske.png"), cv2.IMREAD_GRAYSCALE)
+        if birlestir != "unet":          # hibrit: dondurulmuş klasik hat + U-Net (CV tahmini)
+            img = cv2.imread(str(ft / "images" / f"{a}.png"), cv2.IMREAD_COLOR)
+            kla = tahmin_et_ucak(img)[1] > 0
+            if kla.shape != tah.shape:
+                kla = cv2.resize(kla.astype(np.uint8), (tah.shape[1], tah.shape[0]),
+                                 interpolation=cv2.INTER_NEAREST) > 0
+            u = tah > 0
+            tah = ((u | kla) if birlestir == "or" else (u & kla)).astype(np.uint8) * 255
         sonuc[a] = degerlendir(tah, gt)
 
     def yaz(adlar, baslik):
@@ -375,7 +384,7 @@ def cv_olc(ad="buyut1_ep0"):
         print(f"{baslik:8s} n={o['n']:2d}  F1 {o['birlesik_f1']:.3f}  IoU {o['birlesik_iou']:.3f}  "
               f"F1 tol {o['birlesik_f1_tol']:.3f}  (görüntü ort. F1 tol {o['ortalama_f1_tol']:.3f})")
 
-    print(f"Çapraz doğrulama: {ad}")
+    print(f"Çapraz doğrulama: {etiket}")
     yaz(sorted(sonuc), "tümü")
     yaz([a for a in sorted(sonuc) if a.startswith("dev_")], "dev_")
     yaz([a for a in sorted(sonuc) if a.startswith("yeni_")], "yeni_")
@@ -391,7 +400,7 @@ def cv_olc(ad="buyut1_ep0"):
     a1, a2 = np.percentile(f1s, [2.5, 97.5])
     b1, b2 = np.percentile(f1ts, [2.5, 97.5])
     print(f"%95 GA (grup bootstrap): F1 {a1:.3f}–{a2:.3f} | F1 tol {b1:.3f}–{b2:.3f}")
-    yol = ROOT / "results" / f"h2_cv_{ad}.csv"
+    yol = ROOT / "results" / f"h2_cv_{etiket}.csv"
     with open(yol, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["ad", "grup", "f1", "iou", "f1_tol", "tahmin_px", "gercek_px"])
