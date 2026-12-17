@@ -113,6 +113,12 @@ def tahmin_et_unet_ft(img):
     kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
     return gri, (unet_crack.tahmin(kucuk, agirlik=unet_crack.FT_AGIRLIK) > 0).astype(np.uint8)
 
+def tahmin_et_unet_ft34(img):
+    """34 görüntüyle ince ayarlı son U-Net (models/unet_ucak_ft34.pt), girdi 1.5x büyütülerek; eşik 0.5 sabit."""
+    gri = preprocess(img)
+    kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
+    return gri, (unet_crack.tahmin(kucuk, agirlik=unet_crack.FT34_AGIRLIK, buyut=unet_crack.FT34_BUYUT) > 0).astype(np.uint8)
+
 def dev_listesi(yeni=False):
     """Gerçek uçak ayar kümesi (Roboflow COCO'dan üretilmiş maskeler): [(ad, görüntü yolu, maske yolu)].
     yeni=True: ek olarak data/yeni_ucak_coco içindeki `yeni_` görüntüleri (20)."""
@@ -235,7 +241,8 @@ def dev_olcum():
     print("Yazıldı:", DEV_ORNEK)
 
 
-YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak, "unet": tahmin_et_unet, "unet_ft": tahmin_et_unet_ft}
+YONTEMLER = {"eski": tahmin_et, "yeni": tahmin_et_ucak, "unet": tahmin_et_unet, "unet_ft": tahmin_et_unet_ft,
+             "unet_ft34": tahmin_et_unet_ft34}
 
 
 def test_olc(tahmin_fn, manifest):
@@ -308,6 +315,7 @@ def main():
     print("U-Net (Crack500'de eğitilmiş, uçak için AYARSIZ): eşik 0.5, girdi uzun kenar <= 640")
     unet_crack.yukle()   # model yükleme süresi görüntü başına süreye karışmasın
     unet_crack.yukle(unet_crack.FT_AGIRLIK)
+    unet_crack.yukle(unet_crack.FT34_AGIRLIK)
 
     kayitlar = {ad: test_olc(fn, manifest) for ad, fn in YONTEMLER.items()}
     for ad, kayit in kayitlar.items():

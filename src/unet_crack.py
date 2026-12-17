@@ -68,6 +68,8 @@ def tahmin(bgr, esik=ESIK, agirlik=AGIRLIK, buyut=1.0):
 FT_VERI = ROOT / "data" / "ucak_ft"
 FT_AGIRLIK = ROOT / "models" / "unet_ucak_ft.pt"
 FT34 = ROOT / "data" / "ucak_ft34"      # 14 + 20 görüntü + gruplar.csv (ucak_olcum.py --ft-hazirla-34)
+FT34_AGIRLIK = ROOT / "models" / "unet_ucak_ft34.pt"   # 34 görüntüyle eğitilen son model
+FT34_BUYUT = 1.5                                       # CV'de seçilen ölçek (tahminde de uygulanır)
 
 
 def _ornek(img, m, crop, rng):
