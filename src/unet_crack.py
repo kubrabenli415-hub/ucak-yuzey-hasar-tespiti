@@ -49,14 +49,14 @@ def _olasilik_model(model, bgr, buyut=1.0):
     return p
 
 
-def olasilik(bgr, agirlik=AGIRLIK):
+def olasilik(bgr, agirlik=AGIRLIK, buyut=1.0):
     """Her piksel için çatlak olasılığı (float32, görüntüyle aynı boyut)."""
-    return _olasilik_model(yukle(agirlik), bgr)
+    return _olasilik_model(yukle(agirlik), bgr, buyut)
 
 
-def tahmin(bgr, esik=ESIK, agirlik=AGIRLIK):
+def tahmin(bgr, esik=ESIK, agirlik=AGIRLIK, buyut=1.0):
     """0/255 uint8 çatlak maskesi."""
-    return ((olasilik(bgr, agirlik) >= esik) * 255).astype(np.uint8)
+    return ((olasilik(bgr, agirlik, buyut) >= esik) * 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------------------
@@ -148,13 +148,24 @@ def _veri_oku(klasor, adlar=None):
                    for a in adlar]
 
 
-def ince_ayar(epoch=40, crop=320, per_img=4, batch=8, lr=1e-4, seed=0):
-    adlar, veri = _veri_oku(FT_VERI)
-    print(f"{len(veri)} görüntü, cihaz: {_cihaz}, {epoch} epoch, lr {lr}")
-    model = _egit(veri, epoch, crop, per_img, batch, lr, seed)
-    FT_AGIRLIK.parent.mkdir(exist_ok=True)
-    torch.save(model.state_dict(), FT_AGIRLIK)
-    print("Yazıldı:", FT_AGIRLIK)
+def ince_ayar(epoch=40, crop=320, per_img=4, batch=8, lr=1e-4, seed=0,
+              veri=None, cikti=None, agirlik0=AGIRLIK, buyut=1.0):
+    """veri=None: 14 görüntülük mevcut model (değişmez).
+    veri=<klasör>: gruplar.csv'deki TÜM görüntülerle son model (--ince-ayar --veri ...)."""
+    if veri is None:
+        adlar, d = _veri_oku(FT_VERI)
+    else:
+        import csv
+        veri = Path(veri)
+        with open(veri / "gruplar.csv", newline="", encoding="utf-8") as f:
+            adlar_csv = sorted(s["ad"] for s in csv.DictReader(f))
+        adlar, d = _veri_oku(veri, adlar_csv)
+    cikti = Path(cikti or FT_AGIRLIK)
+    print(f"{len(d)} görüntü, cihaz: {_cihaz}, {epoch} epoch, lr {lr}, buyut {buyut:g}")
+    model = _egit(d, epoch, crop, per_img, batch, lr, seed, agirlik0=agirlik0, buyut=buyut)
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(model.state_dict(), cikti)
+    print("Yazıldı:", cikti)
 
 
 def capraz_dogrulama(veri=None, cikti=None, agirlik0=AGIRLIK, k=8, buyut=1.0, epoch=40, seed=0):
@@ -192,7 +203,9 @@ if __name__ == "__main__":
         return tur(a[a.index(ad) + 1]) if ad in a else varsayilan
 
     if "--ince-ayar" in a:
-        ince_ayar()
+        ince_ayar(epoch=arg("--epoch", int, 40), veri=arg("--veri", str, None),
+                  cikti=arg("--cikti", str, None), agirlik0=arg("--agirlik", str, AGIRLIK),
+                  buyut=arg("--buyut", float, 1.0))
     elif "--cv" in a:
         capraz_dogrulama(veri=arg("--veri", str, None), cikti=arg("--cikti", str, None),
                          agirlik0=arg("--agirlik", str, AGIRLIK), k=arg("--k", int, 8),
