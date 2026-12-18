@@ -498,6 +498,66 @@ def kirpinti_tahmin(bgr_listesi):
     lr = _cnn_onbellek["lr"]
     return lr.classes_, lr.predict_proba(f)
 
+YOLO_KLASOR = ROOT / "data" / "yolo_hasar"
+YOLO_SINIFLAR = ["crack", "corrosion", "paint-off"]
+
+
+def yolo_hazirla(k=5):
+    """Kutu düzeyinde tespit (YOLO) verisi: tüm fotoğraflar tek klasörde (images/, labels/) + folds.csv.
+    Bölme H3'ün fotoğraf grupları üzerinden StratifiedGroupKFold (benzer fotoğraflar iki tarafa düşmez).
+    Yalnızca kırpıntı manifestinde grubu olan fotoğraflar alınır."""
+    import shutil
+    from sklearn.model_selection import StratifiedGroupKFold
+    with open(H3 / "kirpinti_manifest.csv", newline="", encoding="utf-8-sig") as f:
+        grup_of = {s["foto"]: int(s["grup"]) for s in csv.DictReader(f)}
+    (YOLO_KLASOR / "images").mkdir(parents=True, exist_ok=True)
+    (YOLO_KLASOR / "labels").mkdir(parents=True, exist_ok=True)
+    satirlar = []
+    for ad, yol, kutular, ds in fotograflari_topla():
+        anahtar = f"{ds}/{ad}"
+        if anahtar not in grup_of:
+            continue
+        img = cv2.imread(str(yol), cv2.IMREAD_COLOR)
+        if img is None:
+            continue
+        h, w = img.shape[:2]
+        etiketler = []
+        for kat, x, y, bw, bh in kutular:
+            s = SINIFLAR.get(kat)
+            if s is None:
+                continue
+            x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + bw, w), min(y + bh, h)
+            if x1 - x0 < 2 or y1 - y0 < 2:
+                continue
+            etiketler.append((YOLO_SINIFLAR.index(s), (x0 + x1) / 2 / w, (y0 + y1) / 2 / h, (x1 - x0) / w, (y1 - y0) / h))
+        if not etiketler:
+            continue
+        dosya = f"f{len(satirlar):04d}.jpg"
+        ol = 640 / max(h, w)          # YOLO eğitimi zaten 640'a küçültür; yükleme boyutu düşsün
+        kucuk = img if ol >= 1 else cv2.resize(img, (round(w * ol), round(h * ol)), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(str(YOLO_KLASOR / "images" / dosya), kucuk, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        (YOLO_KLASOR / "labels" / (Path(dosya).stem + ".txt")).write_text(
+            "".join(f"{c} {a:.6f} {b:.6f} {d:.6f} {e:.6f}\n" for c, a, b, d, e in etiketler), encoding="utf-8")
+        sayim = Counter(e[0] for e in etiketler)
+        satirlar.append({"dosya": dosya, "foto": anahtar, "grup": grup_of[anahtar],
+                         "baskin": sayim.most_common(1)[0][0],
+                         **{f"n_{s}": sayim.get(i, 0) for i, s in enumerate(YOLO_SINIFLAR)}})
+    print(f"\nTespit verisi: {len(satirlar)} fotoğraf, {len(set(s['grup'] for s in satirlar))} grup")
+    kat = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=0)
+    for fold, (_, te) in enumerate(kat.split(np.zeros(len(satirlar)), [s["baskin"] for s in satirlar],
+                                             [s["grup"] for s in satirlar])):
+        for i in te:
+            satirlar[i]["fold"] = fold
+    with open(YOLO_KLASOR / "folds.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(satirlar[0].keys()))
+        w.writeheader()
+        w.writerows(satirlar)
+    print(f"{'kat':>4}{'foto':>6}" + "".join(f"{s:>12}" for s in YOLO_SINIFLAR) + "   (kutu sayıları)")
+    for fold in range(k):
+        grup = [s for s in satirlar if s["fold"] == fold]
+        print(f"{fold:>4}{len(grup):>6}" + "".join(f"{sum(s['n_' + c] for s in grup):>12}" for c in YOLO_SINIFLAR))
+    print("Yazıldı:", YOLO_KLASOR)
+
 if __name__ == "__main__":
     if "--kirpinti" in sys.argv:
         kirpinti_cikar()
@@ -509,5 +569,7 @@ if __name__ == "__main__":
         etiket_adayi_sec()
     elif "--son-model" in sys.argv:
         son_model_kaydet() 
+    elif "--yolo-hazirla" in sys.argv:
+        yolo_hazirla()
     else:
         print(__doc__)
