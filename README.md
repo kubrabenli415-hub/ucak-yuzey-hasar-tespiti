@@ -35,7 +35,7 @@ Her yöntem ölçümden önce dondurulup test üzerinde yalnızca bir kez ölç�
 | | ResNet50 + lojistik regresyon | doğruluk 0,859 (%95 GA 0,840–0,875); makro-F1 0,840 |
 | Bölge tespiti (YOLOv8s, 5 kat gruplu CV) | AP50 | çatlak 0,80; boya kaybı 0,64; korozyon 0,48 |
 | Prototip süresi (CPU) | Hızlı seçenek (`--hizli`) | ortalama 1,89 sn (100 görüntü; 35'i > 2 sn) |
-| | Varsayılan akış | ortalama 3,85 sn (yalnızca 3 görüntüde ölçüldü) |
+| | Varsayılan akış | yaklaşık 4–5 sn (yalnızca 3 görüntüde, iki çalıştırmada 3,85 ve 5,27 sn; makine yüküne göre değişir) |
 
 **Dürüst değerlendirme**
 - Crack500 hedefi (F1 ≥ 0,65; IoU ≥ 0,50) U-Net ile sağlandı, klasik hatla sağlanmadı.
@@ -115,4 +115,38 @@ Ağır eğitimler (U-Net, YOLO) GPU gerektirir; CPU'da yavaştır.
 | `src/unet_crack.py` | U-Net (ResNet34) ile çatlak maskesi, ince ayar, çapraz doğrulama |
 | `src/h3_doku.py` | H3 doku/renk ve ResNet50 sınıflandırma, YOLO veri hazırlığı |
 | `src/ucak_olcum.py` | Uçak test setinde ölçüm ve çapraz doğrulama sonuçları |
-| `src/test_crack500.py`
+| `src/test_crack500.py` | Crack500 val ve test ölçümü |
+| `src/ridge_crack.py`, `morph_crack.py`, `hybrid_crack.py`, `baseline_canny.py`, `tune_canny.py` | Klasik çatlak hatları (ridge, black-hat, hibrit, Canny) ve ayarları |
+| `src/metrics.py` | Kesinlik, duyarlılık, F1, IoU |
+| `src/preprocess.py`, `run_preprocess_batch.py`, `make_preprocess_figure.py` | Ön işleme hattı (boyutlandırma, gri, gürültü azaltma, CLAHE) |
+| `src/inject_defects.py`, `run_inject_demo.py`, `make_synthetic_set.py` | Sentetik hasar ekleme ve 60 görüntülük sentetik küme |
+| `src/make_test_set.py`, `draw_masks.py`, `check_masks.py` | 100 görüntülük test seti, elle maske çizimi ve kontrolü |
+| `src/import_aircraft.py`, `list_aircraft_candidates.py`, `list_clean_candidates.py`, `copy_from_preview.py`, `copy_clean.py`, `make_incoming_sheet.py`, `compare_pairs.py`, `dev_incele.py` | Uçak görüntüsü aday seçimi, aktarma, kontrol |
+| `src/explore_datasets.py`, `make_splits_sdnet.py`, `verify_crack500.py`, `make_sample_figures.py` | Veri keşfi, ayrımlar, örnek figürler |
+| `results/` | Ölçüm CSV'leri (`h2_*`, `h3_*`) |
+| `docs/` | Figürler, `aircraft_sources.csv`, `dataset_notes.md` |
+| `models/` | Eğitilmiş ağırlıklar (`.pt` dosyaları depoda yok) |
+| `notebooks/` | Kaggle eğitim notebook'ları |
+
+## Sınırlamalar
+
+- Gerçek uçak görüntüsü azdır (testte 13 çatlaklı görüntü); sonuçlar kesin değil, güven aralıkları geniştir.
+- Uçak çatlaklarında alan kayması vardır (modeller yol/beton verisiyle eğitildi).
+- Kaynak veri kümelerinde etiket kalitesi değişkendir (panel derzi, boya sıyrığı vb. "çatlak" etiketli olabiliyor); aday görüntülerin yaklaşık %40'ı kullanılabildi.
+- Aynı sahnenin farklı açılardan çekimi dHash ile yakalanamıyor; sahne grupları elle denetlendi.
+- Sentetik hasarlı görüntüler gerçekçilikten uzaktır; ana sonuçlar gerçek görüntüler üzerinden verilir.
+- Uzunluk ve genişlik değerleri piksel cinsindendir, gerçek boyut (mm) değildir.
+- Prototip, U-Net maskesi boşken YOLO kutusu varsa "temiz" demez ("YOLO: HASAR SUPHESI" yazar); "BELIRGIN HASAR BULUNAMADI" yazması da görüntünün hasarsız olduğunu kanıtlamaz. Yine de hata yapabilir: yanlış yerde alarm verebilir veya gerçek çatlağı kaçırabilir.
+
+## Lisans ve atıflar
+
+- Bu depodaki kod akademik bir ders projesidir.
+- **Ultralytics (YOLOv8)** AGPL-3.0 lisanslıdır; kullanan veya dağıtan kişi lisans koşullarına uymalıdır.
+- Veri kümelerinin lisansları kaynaklarına bağlıdır: SDNET2018 ve Crack500 için kaynak sayfalarına, uçak verisi için `docs/aircraft_sources.csv` içindeki satırlara bakın. Roboflow Universe veri kümelerinin her biri kendi lisansıyla yayımlanmıştır.
+
+## Durum
+
+- [x] H1: Veri hazırlama (40 gerçek + 60 sentetik görüntü, 100 görüntülük test seti)
+- [x] H2: Çatlak bölütleme (Crack500 hedefi U-Net ile sağlandı; uçak testinde F1 hedefi sağlanamadı)
+- [x] H3: Hasar türü sınıflandırma (nokta tahminiyle ≥ %85) ve bölge tespiti
+- [~] H4: Prototip çalışıyor; uçak testinde F1 ≥ 0,60 sağlanamadı, süre < 2 sn yalnızca hızlı seçenekte ve ortalamada sağlandı

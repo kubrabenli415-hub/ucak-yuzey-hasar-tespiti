@@ -12,8 +12,8 @@
   1) Çatlak maskesi (piksel düzeyi): uçak ayar kümesinde ince ayarlanmış U-Net, eşik 0.5 sabit (kırmızı).
      ft34 (varsayılan, 34 görüntü, girdi 1.5x): test (13 çatlaklı gerçek görüntü) F1 (2 px tol.) 0.312,
      çatlaksız 27 görüntünün 7'sinde yanlış alarm. ft (14 görüntü): F1 (2 px tol.) 0.377, 11/27 yanlış alarm.
-  2) Bölge kutuları (çatlak, korozyon, boya kabarması): YOLOv8s (models/yolo_hasar_son.pt, tüm veriyle eğitildi).
-     Başarı ölçümü 5 katlı gruplu çapraz doğrulama, AP50: çatlak 0.80, boya kabarması 0.64, korozyon 0.48.
+  2) Bölge kutuları (çatlak, korozyon, boya kaybı): YOLOv8s (models/yolo_hasar_son.pt, test fotoğraflarının grupları çıkarılarak eğitildi).
+     Başarı ölçümü 5 katlı gruplu çapraz doğrulama, AP50: çatlak 0.80, boya kaybı 0.64, korozyon 0.48.
      Güven eşiği 0.25 (Ultralytics varsayılanı) önceden sabit, ayarlanmadı. Ultralytics AGPL-3.0 lisanslıdır.
   3) Hasar türü özeti (H3, ResNet50 + lojistik regresyon, karo bazlı): ölçülmemiş gösterim (H3 kırpıntılarda ölçüldü).
 Uyarı: ÖN TARAMA prototipidir. Güvenilir denetim aracı değildir, şüpheli bölgeyi insan uzmana işaret eder.
@@ -35,7 +35,7 @@ CIKTI = ROOT / "results" / "prototip"
 MODELLER = {"ft34": (tahmin_et_unet_ft34, unet_crack.FT34_AGIRLIK),
             "ft": (tahmin_et_unet_ft, unet_crack.FT_AGIRLIK)}
 H3_YOL = ROOT / "models" / "h3_resnet50_lojistik.joblib"
-TUR_AD = {"crack": "çatlak", "corrosion": "korozyon", "paint-off": "boya kabarması/dökülmesi", "healthy": "sağlam"}
+TUR_AD = {"crack": "çatlak", "corrosion": "korozyon", "paint-off": "boya kaybı/dökülmesi", "healthy": "sağlam"}
 
 YOLO_YOL = ROOT / "models" / "yolo_hasar_son.pt"
 YOLO_AD = ["crack", "corrosion", "paint-off"]
@@ -118,7 +118,7 @@ def rapor_metni(ad, o, suphe, sure, model):
     gn = f"~{o['genislik']:.1f} piksel" if o["genislik"] is not None else "-"
     return "\n".join([
         f"Görüntü: {ad}   (model: {model}, segmentasyon süresi {sure:.2f} sn)",
-        f"Durum: {'ÇATLAK ŞÜPHESİ VAR' if suphe else 'çatlak şüphesi yok'}",
+        f"Durum: {'ÇATLAK ŞÜPHESİ VAR' if suphe else 'U-Net maskesinde çatlak şüphesi yok'}",
         f"İşaretli alan: %{100 * o['oran']:.2f} (görüntünün)",
         f"Şüpheli bölge sayısı: {o['bolge']}",
         f"Yaklaşık toplam çatlak uzunluğu: {uz}",
@@ -139,17 +139,26 @@ def analiz(img, tahmin_fn, model_ad, ad, h3=True):
     kirmizi = kucuk.copy()
     kirmizi[maske > 0] = (0, 0, 255)
     isaretli = cv2.addWeighted(kucuk, 0.4, kirmizi, 0.6, 0)
-    cv2.putText(isaretli, "CATLAK SUPHESI" if suphe else "TEMIZ", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
-                (0, 0, 255) if suphe else (0, 160, 0), 2)
     metin = rapor_metni(ad, o, suphe, sure, model_ad)
     kutular = bolge_tespit(kucuk)
+    yolo_var = kutular is not None and len(kutular) > 0
     if kutular is not None:
         isaretli = kutulari_ciz(isaretli, kutular)
         say = Counter(k[0] for k in kutular)
         metin += (f"\nTespit edilen bölgeler (kutu, YOLO, güven >= {YOLO_GUVEN:.2f}; çapraz doğrulama AP50: "
-                  "çatlak 0.80, boya kabarması 0.64, korozyon 0.48): "
+                  "çatlak 0.80, boya kaybı 0.64, korozyon 0.48): "
                   + ", ".join(f"{TUR_AD[s]} {say.get(s, 0)}" for s in ("crack", "paint-off", "corrosion")))
-        metin += "\nKutu renkleri: sarı = çatlak, mavi = boya kabarması, turuncu = korozyon."
+        metin += "\nKutu renkleri: sarı = çatlak, mavi = boya kaybı, turuncu = korozyon."
+    # Etiket U-Net maskesine VE YOLO kutularına bakar; "temiz" iddiası yok
+    if suphe:
+        etiket, renk = "CATLAK SUPHESI", (0, 0, 255)
+    elif yolo_var:
+        etiket, renk = "YOLO: HASAR SUPHESI", (0, 140, 255)
+        metin += "\nNot: U-Net çatlak maskesi yetersiz, ancak YOLO bölge kutusu çizdi; görüntüyü insan uzman incelemeli."
+    else:
+        etiket, renk = "BELIRGIN HASAR BULUNAMADI", (0, 160, 0)
+        metin += "\nNot: 'belirgin hasar bulunamadı' görüntünün hasarsız olduğunu kanıtlamaz."
+    cv2.putText(isaretli, etiket, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, renk, 2)
     ozet = hasar_turu_ozeti(kucuk) if h3 else None
     if ozet:
         sayim, n, _ = ozet
@@ -158,7 +167,6 @@ def analiz(img, tahmin_fn, model_ad, ad, h3=True):
     toplam = time.perf_counter() - t0
     metin += f"\nToplam süre (tüm adımlar): {toplam:.2f} sn"
     return kucuk, isaretli, metin, toplam
-
 
 def isle(yol, tahmin_fn, model_ad, h3=True):
     img = cv2.imread(str(yol), cv2.IMREAD_COLOR)
@@ -204,7 +212,7 @@ def arayuz():
                  gr.Textbox(label="Özet rapor", lines=14)],
         title="Uçak yüzeyi hasar ön tarama prototipi",
         description=("ÖN TARAMA: güvenilir denetim aracı değildir, şüpheli bölgeleri insan uzmana işaret eder. "
-                     "Yüzeye yakın çekilmiş fotoğraflar için tasarlandı (çatlak, boya kabarması, korozyon); "
+                     "Yüzeye yakın çekilmiş fotoğraflar için tasarlandı (çatlak, boya kaybı, korozyon); "
                      "uçağın tamamını gösteren uzak çekimlerde ve darbe/çukur gibi diğer hasarlarda güvenilir değildir."),
         flagging_mode="never").launch()
 
