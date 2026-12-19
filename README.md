@@ -66,7 +66,7 @@ pip install -r requirements.txt
 
 Boyut ve lisans nedeniyle veri ve eğitilmiş ağırlıklar depoya konmadı.
 
-**Model dosyaları** (`models/` altına koyun, toplam yaklaşık 316 MB): **[BAĞLANTI BURAYA]**
+**Model dosyaları** (`models/` altına koyun, toplam yaklaşık 316 MB): **https://drive.google.com/drive/folders/1Xy3zNhvclxGazfCurFEUEsrcyLhB160P?usp=sharing**
 
 | Dosya | Boyut | Ne için |
 |---|---|---|
