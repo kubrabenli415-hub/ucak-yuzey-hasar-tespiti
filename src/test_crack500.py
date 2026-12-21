@@ -84,12 +84,77 @@ def yazdir(ad, sonuc, ci=False):
         print(f"{'':11s} %95 GA: F1 {c:.3f}-{d:.3f}   F1 tol {a:.3f}-{b:.3f}")
     return o
 
+def ods_ois():
+    """U-Net'i FPHBN makalesinin ölçütlerine (ODS, OIS) yakın biçimde ölç; model ve eğitim değişmez.
+    Tarif (sonuçlara bakmadan sabit): çatlak maskesi ve tahmin inceltilir (skeleton); tolerans = 0.0075 x görüntü
+    köşegeni (makaleyle aynı oran); eşleştirme genişletme ile yapılır (makaledeki tam eşleştirme değildir).
+    Eşikler 0.05-0.95, adım 0.05. ODS: tüm kümede tek en iyi eşik; OIS: her görüntüde kendi en iyi eşiği."""
+    import numpy as np
+    from skimage.morphology import skeletonize
+    import unet_crack
+
+    ESIKLER = np.round(np.arange(0.05, 0.96, 0.05), 2)
+    TOL_ORAN = 0.0075
+    cift = oku("crack500_test.txt")
+    egitim_foto = {foto(yg) for ad in ("crack500_train.txt", "crack500_val.txt") for yg, _ in oku(ad)}
+    temiz = np.array([foto(yg) not in egitim_foto for yg, _ in cift])
+    sayim = np.zeros((len(cift), len(ESIKLER), 4))   # tp_kesinlik, tahmin_px, tp_duyarlilik, gercek_px
+    tol_px = None
+    for i, (yg, ym) in enumerate(cift):
+        img = cv2.imread(str(yg), cv2.IMREAD_COLOR)
+        gt = preprocess_mask(cv2.imread(str(ym), cv2.IMREAD_GRAYSCALE)) > 0
+        p = unet_crack.olasilik(img)
+        if p.shape != gt.shape:
+            p = cv2.resize(p, (gt.shape[1], gt.shape[0]), interpolation=cv2.INTER_LINEAR)
+        tol_px = max(1, round(TOL_ORAN * float(np.hypot(*gt.shape))))
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * tol_px + 1, 2 * tol_px + 1))
+        g = skeletonize(gt)
+        gd = cv2.dilate(g.astype(np.uint8), k) > 0
+        for j, e in enumerate(ESIKLER):
+            t = skeletonize(p >= e)
+            td = cv2.dilate(t.astype(np.uint8), k) > 0
+            sayim[i, j] = (np.count_nonzero(t & gd), np.count_nonzero(t),
+                           np.count_nonzero(g & td), np.count_nonzero(g))
+        if (i + 1) % 100 == 0:
+            print(f"  ... {i + 1}/{len(cift)}", flush=True)
+
+    def prf(s):
+        pr = s[..., 0] / np.maximum(s[..., 1], 1)
+        rc = s[..., 2] / np.maximum(s[..., 3], 1)
+        return pr, rc, 2 * pr * rc / np.maximum(pr + rc, 1e-12)
+
+    satirlar = []
+    print(f"\nODS/OIS (inceltme + {tol_px} px tolerans, genişletme ile eşleştirme)")
+    for ad, m in (("test (tümü)", np.ones(len(cift), bool)), ("test (temiz)", temiz)):
+        s = sayim[m]
+        _, _, f = prf(s.sum(0))
+        j = int(np.argmax(f))
+        _, _, f05 = prf(s.sum(0)[list(ESIKLER).index(0.5)])
+        _, _, fi = prf(s)
+        en_iyi = np.argmax(fi, axis=1)
+        _, _, ois = prf(s[np.arange(len(s)), en_iyi].sum(0))
+        print(f"{ad:13s} n={int(m.sum()):4d}   ODS {f[j]:.3f} (eşik {ESIKLER[j]})   OIS {float(ois):.3f}"
+              f"   sabit eşik 0.5: {float(f05):.3f}")
+        satirlar.append({"alt_kume": ad, "n": int(m.sum()), "ods": round(float(f[j]), 4),
+                         "ods_esik": float(ESIKLER[j]), "ois": round(float(ois), 4),
+                         "sabit_esik_0.5_f1": round(float(f05), 4), "tolerans_px": tol_px})
+    out = ROOT / "results" / "h2_crack500_ods_ois.csv"
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(satirlar[0].keys()))
+        w.writeheader()
+        w.writerows(satirlar)
+    print("Yazıldı:", out)
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--unet", action="store_true", help="klasik hat yerine U-Net'i ölç")
     ap.add_argument("--tekrar", action="store_true", help="test'i ikinci kez ölç (raporda belirt)")
+    ap.add_argument("--ods", action="store_true", help="U-Net'i ODS/OIS ile ölç (FPHBN makalesiyle kıyas için)")
     a = ap.parse_args()
+    if a.ods:
+        ods_ois()
+        return
     yontem = "unet" if a.unet else "klasik"
     cikti = CIKTI[yontem]
     if cikti.exists() and not a.tekrar:
