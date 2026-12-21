@@ -361,19 +361,33 @@ def el_ozellikleri():
     return np.array(X_d), np.array(X_r), y, g
 
 
-def cnn_ozellikleri():
-    """ImageNet ağırlıklı ResNet50, ince ayar yok: kırpıntı başına 2048 özellik (önbelleğe alınır)."""
+def cnn_ozellikleri(ag="resnet50"):
+    """ImageNet ağırlıklı hazır ağ, ince ayar yok. Önbellek: ozellik_cnn_<ag>.npy
+    ag: resnet50 (2048), densenet201 (1920), vgg16 (fc7, 4096), alexnet (fc7, 4096)."""
     import torch
     import torchvision
+    M = torchvision.models
     with open(H3 / "kirpinti_manifest.csv", newline="", encoding="utf-8-sig") as f:
         satirlar = list(csv.DictReader(f))
-    onbellek = H3 / "ozellik_cnn_resnet50.npy"
+    onbellek = H3 / f"ozellik_cnn_{ag}.npy"
     if onbellek.exists():
         X = np.load(onbellek)
         if len(X) == len(satirlar):
             return X
-    model = torchvision.models.resnet50(weights=torchvision.models.ResNet50_Weights.IMAGENET1K_V2)
-    model.fc = torch.nn.Identity()
+    if ag == "resnet50":
+        model = M.resnet50(weights=M.ResNet50_Weights.IMAGENET1K_V2)
+        model.fc = torch.nn.Identity()
+    elif ag == "densenet201":
+        model = M.densenet201(weights=M.DenseNet201_Weights.IMAGENET1K_V1)
+        model.classifier = torch.nn.Identity()
+    elif ag == "vgg16":
+        model = M.vgg16(weights=M.VGG16_Weights.IMAGENET1K_V1)
+        model.classifier = model.classifier[:5]
+    elif ag == "alexnet":
+        model = M.alexnet(weights=M.AlexNet_Weights.IMAGENET1K_V1)
+        model.classifier = model.classifier[:6]
+    else:
+        raise ValueError(ag)
     model.eval()
     ort = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
     std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
@@ -387,7 +401,7 @@ def cnn_ozellikleri():
                                          cv2.COLOR_BGR2RGB))
             x = torch.from_numpy(np.stack(grup)).permute(0, 3, 1, 2).float() / 255.0
             cikti.append(model((x - ort) / std).numpy())
-            print(f"  CNN özellikleri: {min(i + 32, len(satirlar))}/{len(satirlar)}", end="\r")
+            print(f"  {ag} özellikleri: {min(i + 32, len(satirlar))}/{len(satirlar)}", end="\r")
     X = np.concatenate(cikti)
     np.save(onbellek, X)
     print()
@@ -421,10 +435,18 @@ def cnn_karsilastir():
         return GridSearchCV(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced")),
                             {"logisticregression__C": [0.001, 0.01, 0.1, 1]}, cv=ic, scoring="f1_macro", n_jobs=-1)
 
+    def dogrusal_svm_ic():
+        return GridSearchCV(make_pipeline(StandardScaler(), SVC(kernel="linear", class_weight="balanced")),
+                            {"svc__C": [0.001, 0.01, 0.1, 1]}, cv=ic, scoring="f1_macro", n_jobs=-1)
+
     deneyler = [("gri doku (el yapımı)", X_d, svm_ic),
                 ("doku+renk (el yapımı)", np.hstack([X_d, X_r]), svm_ic),
                 ("CNN (ResNet50)", X_c, lojistik_ic),
-                ("CNN + doku+renk", np.hstack([X_c, X_d, X_r]), lojistik_ic)]
+                ("CNN + doku+renk", np.hstack([X_c, X_d, X_r]), lojistik_ic),
+                ("AlexNet+LR", cnn_ozellikleri("alexnet"), lojistik_ic),
+                ("VGG16+dogrusal SVM", cnn_ozellikleri("vgg16"), dogrusal_svm_ic),
+                ("DenseNet201+LR", cnn_ozellikleri("densenet201"), lojistik_ic)]
+        
     print(f"\n{'deney':<24}{'doğruluk':>9}{'makro F1':>10}{'± kat':>7}" + "".join(f"{s:>11}" for s in SINIF_SIRA))
     sonuc, en_f1, en_tah, en_ad = [], -1, None, ""
     for ad, X, uret in deneyler:
