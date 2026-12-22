@@ -34,6 +34,10 @@ Her yöntem ölçümden önce dondurulup test üzerinde yalnızca bir kez ölç�
 | H3 sınıflandırma (4 sınıf, gruplu CV) | Doku+renk SVM | doğruluk 0,741 |
 | | ResNet50 + lojistik regresyon | doğruluk 0,859 (%95 GA 0,840–0,875); makro-F1 0,840 |
 | Bölge tespiti (YOLOv8s, 5 kat gruplu CV) | AP50 | çatlak 0,80; boya kaybı 0,64; korozyon 0,48 |
+| | YOLOv5su ve YOLO11s (aynı 5 kat, aynı tarif, ayarsız) | AP50 çatlak 0,78 / 0,78; boya kaybı 0,63 / 0,60; korozyon 0,46 / 0,47. YOLOv8s ile anlamlı fark yok (fark < katlar arası std) |
+| Uçak test, görüntü düzeyi çatlak var/yok (13 çatlaklı, 27 çatlaksız gerçek görüntü) | U-Net ince ayar (`ft34`) | 8/13 yakalandı; 7/27 yanlış alarm |
+| | YOLO ("crack" kutusu, güven ≥ 0,25) | 11/13 yakalandı; 4/27 yanlış alarm |
+| | U-Net VEYA YOLO (ölçümden önce sabitlenen kural) | 12/13 yakalandı; 9/27 yanlış alarm |
 | Prototip süresi (CPU) | Hızlı seçenek (`--hizli`) | ortalama 1,89 sn (100 görüntü; 35'i > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
 | | Varsayılan akış | ortalama 4,21 sn, medyan 4,27 sn, en kısa 2,50 sn, en uzun 5,31 sn (100 görüntü; 100'ü de > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
 
@@ -43,7 +47,8 @@ Her yöntem ölçümden önce dondurulup test üzerinde yalnızca bir kez ölç�
 - Uçak testindeki yöntem farkları istatistiksel olarak anlamlı değil (güven aralıkları örtüşüyor, yalnızca 13 çatlaklı gerçek görüntü). `ft34`'ün `ft`'den iyi olduğu söylenemez. Son model testten önce `ft34` olarak belirlendiği için test sonucuna bakılarak değiştirilmedi.
 - Klasik + U-Net hibriti çapraz doğrulamada denendi, U-Net'ten iyi çıkmadığı için kullanılmadı (yalnızca iki basit birleştirme denendi).
 - H3 hedefi (≥ %85) nokta tahminiyle sağlandı, güven aralığının alt sınırı 0,840.
-- YOLO uçak test kümesinde **ölçülmedi** (test kümesinde kutu etiketi yok); sayılar kaynak veri kümeleri üzerindeki çapraz doğrulamadan gelir. Korozyon kutuları yalnızca bir, boya kaybı kutuları yalnızca diğer kaynaktan geldiği için sınıf ile veri kümesi stili karışabilir.
+- YOLO'nun kutu doğruluğu uçak test kümesinde **ölçülmedi** (test kümesinde kutu etiketi yok); AP50 sayıları kaynak veri kümeleri üzerindeki çapraz doğrulamadan gelir. Korozyon kutuları yalnızca bir, boya kaybı kutuları yalnızca diğer kaynaktan geldiği için sınıf ile veri kümesi stili karışabilir. Uçak test görüntülerinde yalnızca görüntü düzeyinde (çatlak var/yok) ölçüldü: YOLO bu 40 görüntüde U-Net'ten iyi göründü (11/13 ve 4/27 yanlış alarm; U-Net 8/13 ve 7/27), ancak güven aralıkları geniş ve örtüşüyor, YOLO'nun eğitim verisi test görüntüleriyle aynı kaynaklardan geldiği için benzerlik avantajı olabilir. "U-Net VEYA YOLO" birleşimi yanlış alarmı artırdı (9/27) ve kullanılmadı.
+- YOLO sürümleri (v8s, v5su, 11s) aynı katlarda karşılaştırıldı, anlamlı fark gözlenmedi; YOLOv8s'nin seçimi karşılaştırmadan önce yapılmıştı. `yolov5su`, Ultralytics'in YOLOv8 başlığıyla yeniden uyguladığı YOLOv5'tir.
 - Süre hedefi (< 2 sn) yalnızca hızlı seçenekte ve ortalamada sağlandı.
 
 Ayrıntılı tablolar `results/` altındaki CSV dosyalarındadır.
