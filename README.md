@@ -34,8 +34,8 @@ Her yöntem ölçümden önce dondurulup test üzerinde yalnızca bir kez ölç�
 | H3 sınıflandırma (4 sınıf, gruplu CV) | Doku+renk SVM | doğruluk 0,741 |
 | | ResNet50 + lojistik regresyon | doğruluk 0,859 (%95 GA 0,840–0,875); makro-F1 0,840 |
 | Bölge tespiti (YOLOv8s, 5 kat gruplu CV) | AP50 | çatlak 0,80; boya kaybı 0,64; korozyon 0,48 |
-| Prototip süresi (CPU) | Hızlı seçenek (`--hizli`) | ortalama 1,89 sn (100 görüntü; 35'i > 2 sn) |
-| | Varsayılan akış | yaklaşık 4–5 sn (yalnızca 3 görüntüde, iki çalıştırmada 3,85 ve 5,27 sn; makine yüküne göre değişir) |
+| Prototip süresi (CPU) | Hızlı seçenek (`--hizli`) | ortalama 1,89 sn (100 görüntü; 35'i > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
+| | Varsayılan akış | ortalama 4,21 sn, medyan 4,27 sn, en kısa 2,50 sn, en uzun 5,31 sn (100 görüntü; 100'ü de > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
 
 **Dürüst değerlendirme**
 - Crack500 hedefi (F1 ≥ 0,65; IoU ≥ 0,50) U-Net ile sağlandı, klasik hatla sağlanmadı.
