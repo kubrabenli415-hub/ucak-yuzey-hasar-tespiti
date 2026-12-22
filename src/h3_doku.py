@@ -421,6 +421,21 @@ def grup_bootstrap_ci(y, tah, g, n=1000, seed=0, hedef=0.85):
     return (np.percentile(acc, [2.5, 97.5]), np.percentile(mf1, [2.5, 97.5]),
             float(np.mean(np.array(acc) >= hedef)))
 
+def eslestirilmis_bootstrap(y, tah_a, tah_b, g, n=1000, seed=0):
+    """İki modelin doğruluk farkı (a - b) için grup bazlı eşleştirilmiş bootstrap.
+    Her örneklemede aynı fotoğraf grupları iki modele birden uygulanır.
+    Döndürür: fark, (%95 GA alt, üst), farkın > 0 olduğu örnekleme oranı."""
+    rng = np.random.default_rng(seed)
+    gruplar = np.unique(g)
+    idx = {k: np.nonzero(g == k)[0] for k in gruplar}
+    dogru_a, dogru_b = (tah_a == y), (tah_b == y)
+    fark = []
+    for _ in range(n):
+        sec = np.concatenate([idx[k] for k in rng.choice(gruplar, len(gruplar))])
+        fark.append(dogru_a[sec].mean() - dogru_b[sec].mean())
+    fark = np.array(fark)
+    return float(dogru_a.mean() - dogru_b.mean()), np.percentile(fark, [2.5, 97.5]), float(np.mean(fark > 0))
+
 def cnn_karsilastir():
     X_d, X_r, y, g = el_ozellikleri()
     X_c = cnn_ozellikleri()
@@ -449,6 +464,7 @@ def cnn_karsilastir():
         
     print(f"\n{'deney':<24}{'doğruluk':>9}{'makro F1':>10}{'± kat':>7}" + "".join(f"{s:>11}" for s in SINIF_SIRA))
     sonuc, en_f1, en_tah, en_ad = [], -1, None, ""
+    tahminler = {}
     for ad, X, uret in deneyler:
         tah = np.empty(len(y), dtype=object)
         kat_f1, secilen = [], []
@@ -458,6 +474,7 @@ def cnn_karsilastir():
             secilen.append(list(m.best_params_.values())[0])
             kat_f1.append(f1_score(y[te], tah[te].astype(str), labels=SINIF_SIRA, average="macro"))
         tah = tah.astype(str)
+        tahminler[ad] = tah
         sinif_f1 = f1_score(y, tah, labels=SINIF_SIRA, average=None)
         dogruluk, makro = accuracy_score(y, tah), f1_score(y, tah, labels=SINIF_SIRA, average="macro")
         print(f"{ad:<24}{dogruluk:>9.3f}{makro:>10.3f}{np.std(kat_f1):>7.3f}"
@@ -477,6 +494,11 @@ def cnn_karsilastir():
         w = csv.DictWriter(f, fieldnames=list(sonuc[0].keys()))
         w.writeheader()
         w.writerows(sonuc)
+    print("\nEşleştirilmiş grup bootstrap (doğruluk farkı, %95 GA):")
+    for a_ad, b_ad in (("DenseNet201+LR", "CNN (ResNet50)"), ("AlexNet+LR", "CNN (ResNet50)"),
+                       ("DenseNet201+LR", "AlexNet+LR")):
+        fark, (alt, ust), p = eslestirilmis_bootstrap(y, tahminler[a_ad], tahminler[b_ad], g)
+        print(f"  {a_ad} - {b_ad}: {fark:+.3f}  GA [{alt:+.3f}, {ust:+.3f}]  fark>0 oranı %{100 * p:.0f}")
     print(f"\nEn iyi (makro F1): {en_ad}\nKarışıklık matrisi (satır: gerçek, sütun: tahmin) {SINIF_SIRA}:")
     print(confusion_matrix(y, en_tah, labels=SINIF_SIRA))
     print("Yazıldı:", out)
