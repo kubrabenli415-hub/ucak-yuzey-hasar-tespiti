@@ -245,6 +245,8 @@ def main():
     sureler = [s for s in (isle(p, tahmin_fn, a.model, not a.hizli) for p in dosyalar) if s is not None]
     if sureler:
         print(f"Ortalama {np.mean(sureler):.2f} sn / görüntü (H4 hedefi < 2 sn). Çıktılar: {CIKTI}")
+        print(f"n={len(sureler)}  medyan {np.median(sureler):.2f} sn  en kısa {np.min(sureler):.2f}  "
+              f"en uzun {np.max(sureler):.2f}  2 sn üstü: {sum(1 for s in sureler if s > 2)} / {len(sureler)}")
 
 
 if __name__ == "__main__":
