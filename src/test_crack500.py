@@ -84,7 +84,7 @@ def yazdir(ad, sonuc, ci=False):
         print(f"{'':11s} %95 GA: F1 {c:.3f}-{d:.3f}   F1 tol {a:.3f}-{b:.3f}")
     return o
 
-def ods_ois():
+def ods_ois(tol_px_sabit=None):
     """U-Net'i FPHBN makalesinin ölçütlerine (ODS, OIS) yakın biçimde ölç; model ve eğitim değişmez.
     Tarif (sonuçlara bakmadan sabit): çatlak maskesi ve tahmin inceltilir (skeleton); tolerans = 0.0075 x görüntü
     köşegeni (makaleyle aynı oran); eşleştirme genişletme ile yapılır (makaledeki tam eşleştirme değildir).
@@ -106,7 +106,7 @@ def ods_ois():
         p = unet_crack.olasilik(img)
         if p.shape != gt.shape:
             p = cv2.resize(p, (gt.shape[1], gt.shape[0]), interpolation=cv2.INTER_LINEAR)
-        tol_px = max(1, round(TOL_ORAN * float(np.hypot(*gt.shape))))
+        tol_px = tol_px_sabit or max(1, round(TOL_ORAN * float(np.hypot(*gt.shape))))
         k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * tol_px + 1, 2 * tol_px + 1))
         g = skeletonize(gt)
         gd = cv2.dilate(g.astype(np.uint8), k) > 0
@@ -138,22 +138,23 @@ def ods_ois():
         satirlar.append({"alt_kume": ad, "n": int(m.sum()), "ods": round(float(f[j]), 4),
                          "ods_esik": float(ESIKLER[j]), "ois": round(float(ois), 4),
                          "sabit_esik_0.5_f1": round(float(f05), 4), "tolerans_px": tol_px})
-    out = ROOT / "results" / "h2_crack500_ods_ois.csv"
+    out = ROOT / "results" / ("h2_crack500_ods_ois.csv" if not tol_px_sabit
+                              else f"h2_crack500_ods_ois_tol{tol_px_sabit}px.csv")
     with open(out, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(satirlar[0].keys()))
         w.writeheader()
         w.writerows(satirlar)
     print("Yazıldı:", out)
 
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--unet", action="store_true", help="klasik hat yerine U-Net'i ölç")
     ap.add_argument("--tekrar", action="store_true", help="test'i ikinci kez ölç (raporda belirt)")
     ap.add_argument("--ods", action="store_true", help="U-Net'i ODS/OIS ile ölç (FPHBN makalesiyle kıyas için)")
+    ap.add_argument("--tol-px", type=int, default=None, help="--ods ile: tolerans piksel (varsayılan 0.0075 x köşegen)")
     a = ap.parse_args()
     if a.ods:
-        ods_ois()
+        ods_ois(a.tol_px)
         return
     yontem = "unet" if a.unet else "klasik"
     cikti = CIKTI[yontem]
