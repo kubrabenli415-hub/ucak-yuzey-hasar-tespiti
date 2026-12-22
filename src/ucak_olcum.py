@@ -410,6 +410,60 @@ def cv_olc(ad="buyut1_ep0", birlestir="unet"):
                         s["tahmin_px"], s["gercek_px"]])
     print("Yazıldı:", yol.name)
 
+
+def _wilson(k, n, z=1.96):
+    """Küçük örneklem için oran güven aralığı (Wilson)."""
+    if n == 0:
+        return 0.0, 0.0
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return c - h, c + h
+
+
+def yolo_birlestir():
+    """Görüntü düzeyi (çatlak var/yok), gerçek uçak test görüntüleri.
+    Üç yöntem: U-Net ft34 | YOLO (crack kutusu, güven >= 0.25) | birleşim (U-Net VEYA YOLO).
+    Kural ölçümden ÖNCE sabittir; sonuca bakılıp değiştirilmez."""
+    import prototip
+    with open(TEST / "test_manifest.csv", newline="", encoding="utf-8-sig") as f:
+        manifest = [m for m in csv.DictReader(f) if m["kaynak"] == "gercek"]
+    unet_crack.yukle(unet_crack.FT34_AGIRLIK)
+    satirlar = []
+    for m in manifest:
+        img = cv2.imread(str(TEST / "images" / m["dosya"]), cv2.IMREAD_COLOR)
+        maske = cv2.imread(str(TEST / "masks" / m["maske"]), cv2.IMREAD_GRAYSCALE)
+        var = int((maske == 1).sum()) > 0
+        _, tah = tahmin_et_unet_ft34(img)
+        u = float(tah.mean()) > YANLIS_ALARM_ORANI
+        kutular = prototip.bolge_tespit(img) or []
+        y = any(k[0] == "crack" for k in kutular)
+        satirlar.append({"id": m["id"], "sinif": m["sinif"], "gercek_var": int(var),
+                         "unet": int(u), "yolo": int(y), "birlesim": int(u or y)})
+    var = [s for s in satirlar if s["gercek_var"]]
+    yok = [s for s in satirlar if not s["gercek_var"]]
+    print(f"\nGerçek test görüntüsü: {len(satirlar)} (çatlaklı {len(var)}, çatlaksız {len(yok)})")
+    for ad, anahtar in [("U-Net ince ayar (ft34)", "unet"), ("YOLO (crack kutusu)", "yolo"),
+                        ("U-Net VEYA YOLO", "birlesim")]:
+        tp = sum(s[anahtar] for s in var)
+        fp = sum(s[anahtar] for s in yok)
+        a1, b1 = _wilson(tp, len(var))
+        a2, b2 = _wilson(fp, len(yok))
+        print(f"\n{ad}")
+        print(f"   çatlaklı yakalanan : {tp}/{len(var)}  (%{100*tp/max(len(var),1):.0f}, %95 GA {100*a1:.0f}-{100*b1:.0f})")
+        print(f"   yanlış alarm       : {fp}/{len(yok)}  (%{100*fp/max(len(yok),1):.0f}, %95 GA {100*a2:.0f}-{100*b2:.0f})")
+        for sinif in ("hasarsiz", "boya", "korozyon"):
+            ss = [s for s in yok if s["sinif"] == sinif]
+            if ss:
+                print(f"      {sinif:9s}: {sum(s[anahtar] for s in ss)}/{len(ss)} yanlış alarm")
+    yol = CIKTI.parent / "ucak_goruntu_duzeyi.csv"
+    with open(yol, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(satirlar[0].keys()))
+        w.writeheader()
+        w.writerows(satirlar)
+    print("\nYazıldı:", yol)
+
 if __name__ == "__main__":
     if "--dev" in sys.argv:
         dev_olcum()
@@ -419,5 +473,7 @@ if __name__ == "__main__":
         ft_hazirla(yeni=True)
     elif "--cv-olc" in sys.argv:
         cv_olc(sys.argv[sys.argv.index("--cv-olc") + 1])
+    elif "--yolo-birlestir" in sys.argv:
+        yolo_birlestir()
     else:
         main()
