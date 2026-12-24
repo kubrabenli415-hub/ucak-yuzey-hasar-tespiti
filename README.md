@@ -39,6 +39,7 @@ Her yöntem ölçümden önce dondurulup test üzerinde yalnızca bir kez ölç�
 | | YOLO ("crack" kutusu, güven ≥ 0,25) | 11/13 yakalandı; 4/27 yanlış alarm |
 | | U-Net VEYA YOLO (ölçümden önce sabitlenen kural) | 12/13 yakalandı; 9/27 yanlış alarm |
 | Prototip süresi (CPU) | Hızlı seçenek (`--hizli`) | ortalama 1,89 sn (100 görüntü; 35'i > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
+| Prototip süresi (CPU) | Klasik mod (`--klasik`) | ortalama 0,32 sn (50 görüntü, ayar kümesi; hiçbiri > 2 sn). Doğruluğu U-Net'ten düşük (uçak testi F1 0,175, 2 px toleranslı 0,284) |
 | | Varsayılan akış | ortalama 4,21 sn, medyan 4,27 sn, en kısa 2,50 sn, en uzun 5,31 sn (100 görüntü; 100'ü de > 2 sn). Ölçüm: Intel Core i3-10110U (2 çekirdek), ekran kartı yok |
 
 **Dürüst değerlendirme**
@@ -96,6 +97,7 @@ Modeller `models/` altında olmalıdır.
 python src\prototip.py <görüntü>                    # tek görüntü
 python src\prototip.py <klasör> --en-fazla 5        # klasörden ilk 5 görüntü
 python src\prototip.py <görüntü> --hizli            # hızlı seçenek (ft modeli, hasar türü özeti yok)
+python src\prototip.py <görüntü> --klasik   # klasik mod (derin öğrenme yok, çok hızlı, doğruluğu daha düşük)
 python src\prototip.py --arayuz                     # tarayıcıda görüntü yükleme arayüzü (Gradio)
 ```
 
