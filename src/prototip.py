@@ -129,6 +129,36 @@ def rapor_metni(ad, o, suphe, sure, model):
     ])
 
 
+def _kesikli_cizgi(img, p, q, renk, uzun=6, bosluk=4):
+    p = np.array(p, float)
+    q = np.array(q, float)
+    d = float(np.linalg.norm(q - p))
+    if d == 0:
+        return
+    v = (q - p) / d
+    t = 0.0
+    while t < d:
+        a = p + v * t
+        b = p + v * min(t + uzun, d)
+        cv2.line(img, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), renk, 1)
+        t += uzun + bosluk
+
+
+def karolari_ciz(img, karolar):
+    """H3 karo tahminlerini ince KESIKLI çerçeve olarak çizer (renk = karo sınıfı; 'sağlam' karolar çizilmez).
+    YOLO kutuları kalın düz çizgidir. ÖLÇÜLMEMİŞ gösterim: H3 kırpıntılarda ölçüldü, tam fotoğraf karolarında değil."""
+    ad = {"crack": "catlak", "corrosion": "koroz.", "paint-off": "boya"}
+    for x, y, s, c in karolar:
+        renk = KUTU_RENK.get(c)
+        if renk is None:
+            continue
+        k = [(x + 1, y + 1), (x + s - 2, y + 1), (x + s - 2, y + s - 2), (x + 1, y + s - 2)]
+        for i in range(4):
+            _kesikli_cizgi(img, k[i], k[(i + 1) % 4], renk)
+        cv2.putText(img, "karo:" + ad[c], (x + 4, y + s - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.4, renk, 1)
+    return img
+
+
 def analiz(img, tahmin_fn, model_ad, ad, h3=True):
     """Tek görüntü analizi: (küçültülmüş görüntü, işaretli görüntü, rapor metni, toplam süre). BGR görüntüler."""
     t0 = time.perf_counter()
@@ -162,7 +192,9 @@ def analiz(img, tahmin_fn, model_ad, ad, h3=True):
     cv2.putText(isaretli, etiket, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, renk, 2)
     ozet = hasar_turu_ozeti(kucuk) if h3 else None
     if ozet:
-        sayim, n, _ = ozet
+        sayim, n, karolar = ozet
+        karolari_ciz(isaretli, karolar)
+        metin += "\nKaro çerçeveleri: ince kesikli çizgi, renk = karo sınıfı (sarı çatlak, turuncu korozyon, mavi boya kaybı); YOLO kutuları kalın düz çizgidir."
         metin += ("\nHasar türü özeti (H3, karo bazlı, ÖLÇÜLMEMİŞ gösterim): "
                   + ", ".join(f"{TUR_AD.get(k, k)} {v}/{n}" for k, v in sorted(sayim.items(), key=lambda kv: -kv[1])))
     toplam = time.perf_counter() - t0
