@@ -6,6 +6,7 @@
   python src/prototip.py <görüntü> --model ft        # eski, daha hızlı model (14 görüntüyle ayarlı)
   python src/prototip.py <görüntü> --hizli           # hızlı mod: ft modeli, hasar türü özeti yok
   python src/prototip.py --arayuz                    # tarayıcıda görüntü yükleme arayüzü (Gradio)
+  python src/prototip.py <görüntü> --klasik          # klasik mod: derin öğrenme yok, çok hızlı, daha düşük doğruluk
 Çıktı: results/prototip/<ad>_sonuc.png (sol: görüntü, sağ: işaretli) ve <ad>_rapor.txt (özet rapor)
 
 Üç bileşen:
@@ -217,6 +218,56 @@ def arayuz():
         flagging_mode="never").launch()
 
 
+def analiz_klasik(img, ad):
+    """KLASIK MOD (beyaz kutu, derin öğrenme yok): ince sigmalı Hessian çizgi süzgeci + görüntü başına p99 eşik
+    + yapısal çizgi (panel dikişi) bastırma. U-Net, YOLO ve H3 yüklenmez. Uçak testi: F1 0.175 (2 px toleranslı 0.284).
+    Görüntü düzeyinde 'çatlak var/yok' kararı bu modda ÖLÇÜLMEDİ."""
+    from ucak_olcum import tahmin_et_ucak
+    t0 = time.perf_counter()
+    gri, maske = tahmin_et_ucak(img)
+    kucuk = cv2.resize(img, (gri.shape[1], gri.shape[0]), interpolation=cv2.INTER_AREA)
+    o = olcu(maske)
+    kirmizi = kucuk.copy()
+    kirmizi[maske > 0] = (0, 0, 255)
+    isaretli = cv2.addWeighted(kucuk, 0.4, kirmizi, 0.6, 0)
+    cv2.putText(isaretli, "KLASIK MOD: ADAY CIZGILER", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 140, 255), 2)
+    toplam = time.perf_counter() - t0
+    uz = f"~{o['uzunluk']} piksel" if o["uzunluk"] is not None else "hesaplanamadı (skimage yok)"
+    metin = "\n".join([
+        f"Görüntü: {ad}   (KLASIK MOD, derin öğrenme yok, toplam süre {toplam:.2f} sn)",
+        f"Aday çizgi alanı: %{100 * o['oran']:.2f} (görüntünün), bölge sayısı: {o['bolge']}, yaklaşık uzunluk: {uz}",
+        "Not: bu mod 'çatlak var/yok' kararı vermez; çatlaksız görüntülerde de aday çizgi çıkarabilir (ölçülmedi).",
+        "Not: uçak testinde piksel düzeyi F1 0.175 (2 px toleranslı 0.284); U-Net modundan düşüktür, hızlı ve açıklanabilirdir.",
+        "Not: değerler piksel cinsindendir. Ön tarama sonucudur, insan uzman doğrulamalıdır.",
+    ])
+    return kucuk, isaretli, metin, toplam
+
+
+def klasik_calistir(g, en_fazla=0):
+    """--klasik: görüntü/klasör için klasik modu çalıştırır, çıktıyı results/prototip/<ad>_klasik_* olarak yazar."""
+    dosyalar = [g] if g.is_file() else sorted(p for p in g.iterdir()
+                                             if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
+    if en_fazla:
+        dosyalar = dosyalar[:en_fazla]
+    analiz_klasik(np.zeros((384, 384, 3), np.uint8), "isinma")
+    CIKTI.mkdir(parents=True, exist_ok=True)
+    sureler = []
+    for p in dosyalar:
+        img = cv2.imread(str(p), cv2.IMREAD_COLOR)
+        if img is None:
+            print(f"{p.name}: okunamadı")
+            continue
+        kucuk, isaretli, metin, toplam = analiz_klasik(img, p.name)
+        cv2.imwrite(str(CIKTI / f"{p.stem}_klasik_sonuc.png"), np.hstack([kucuk, isaretli]))
+        (CIKTI / f"{p.stem}_klasik_rapor.txt").write_text(metin, encoding="utf-8")
+        print(metin + "\n")
+        sureler.append(toplam)
+    if sureler:
+        print(f"KLASIK MOD: ortalama {np.mean(sureler):.2f} sn / görüntü. Çıktılar: {CIKTI}")
+        print(f"n={len(sureler)}  medyan {np.median(sureler):.2f} sn  en kısa {np.min(sureler):.2f}  "
+              f"en uzun {np.max(sureler):.2f}  2 sn üstü: {sum(1 for s in sureler if s > 2)} / {len(sureler)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("girdi", nargs="?", help="görüntü dosyası veya klasör")
@@ -224,12 +275,16 @@ def main():
     ap.add_argument("--model", choices=list(MODELLER), default="ft34", help="ft34: son model (varsayılan), ft: eski/hızlı")
     ap.add_argument("--hizli", action="store_true", help="hızlı mod: eski model (ft), hasar türü özeti yok (H4 süre hedefi)")
     ap.add_argument("--arayuz", action="store_true", help="tarayıcıda görüntü yükleme arayüzü (Gradio)")
+    ap.add_argument("--klasik", action="store_true", help="klasik mod: derin öğrenme yok, U-Net/YOLO/H3 yüklenmez")
     a = ap.parse_args()
     if a.arayuz:
         arayuz()
         return
     if not a.girdi:
         ap.error("bir görüntü/klasör yolu ya da --arayuz verin")
+    if a.klasik:
+        klasik_calistir(Path(a.girdi), a.en_fazla)
+        return
     if a.hizli:
         a.model = "ft"
     g = Path(a.girdi)
